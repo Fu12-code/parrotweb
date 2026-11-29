@@ -1,0 +1,121 @@
+/* ============================================
+   星河主题 (galaxy-theme.css) - 鹦鹉论坛个性主题
+   深蓝紫星空配色，靛紫主色 + 青色点缀。
+   用法：设置 → 自定义样式 → 选择这个 .css 文件。
+   ============================================ */
+
+/* ---------- 主题变量 ---------- */
+:root {
+  /* 主色：靛紫，暗夜星空里的一抹亮色 */
+  --primary: #7c6cff;
+  --primary-dark: #6352e0;
+  --primary-light: #2a2445;        /* 选中态/高亮的暗紫底 */
+
+  /* 中性色：深蓝紫底 */
+  --bg: #141126;                    /* 页面背景（深蓝紫） */
+  --bg-white: #1e1833;              /* 卡片/气泡背景 */
+  --bg-hover: #2a2245;              /* 悬停背景 */
+  --border: #3a3058;                /* 边框 */
+  --text-main: #ece8ff;             /* 主文字（淡紫白） */
+  --text-secondary: #a89fd6;        /* 次要文字 */
+  --text-light: #6f668f;            /* 弱文字 */
+
+  /* 功能色：保持柔和，配星空氛围 */
+  --danger: #ff6b8a;
+  --danger-light: #3a2030;
+  --warning: #ffb86b;
+  --info: #5ee0ff;
+
+  /* 阴影：深色 + 轻微紫晕 */
+  --shadow-sm: 0 1px 4px rgba(0, 0, 0, 0.5);
+  --shadow-md: 0 2px 14px rgba(70, 50, 140, 0.45);
+  --shadow-lg: 0 4px 24px rgba(70, 50, 140, 0.55);
+}
+
+/* ---------- 基础 ---------- */
+html, body {
+  color: var(--text-main);
+  background: var(--bg);
+}
+
+/* 滚动条：紫调 */
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-thumb { background: #453a70; border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: #5a4c90; }
+::-webkit-scrollbar-track { background: transparent; }
+
+/* 输入框 */
+.input {
+  background: var(--bg-white);
+  color: var(--text-main);
+}
+
+/* ---------- 头像/状态点白圈改深色 ---------- */
+.online-dot { border: 1.5px solid #1e1833; }
+.avatar-frame-wrap { border-color: transparent; }
+.avatar-frame-wrap > * { border-color: #1e1833; }
+
+/* ---------- 压掉聊天背景图（行内样式） ---------- */
+.chat-main,
+.users-page,
+.tickets-page,
+.tickets-list,
+.transfer-page,
+.profile-page {
+  background-image: none !important;
+  background: var(--bg) !important;
+}
+
+/* ---------- 头部/输入区：半透明白 → 深紫卡片底 ---------- */
+.chat-main-header,
+.users-page-header,
+.tickets-page-header,
+.chat-input-area,
+.tickets-input-area,
+.transfer-page-header {
+  background: var(--bg-white) !important;
+}
+.chat-list { background: var(--bg-white); }
+.chat-item-avatar { background-color: rgba(124, 108, 255, 0.22); }
+
+/* ---------- 消息气泡 ---------- */
+.message .message-bubble {
+  background: var(--bg-white) !important;
+  color: var(--text-main) !important;
+  border-color: var(--border) !important;
+}
+.message.self .message-bubble {
+  background: var(--primary) !important;
+  color: #fff !important;
+}
+.message-bubble.whisper { background: #2e2345 !important; }
+/* 自定义消息框：保留皮肤，主色边框照常 */
+.message .message-bubble.custom-bubble {
+  background: var(--bubble-bg, var(--bg-white)) !important;
+  border-color: var(--bubble-border, var(--border)) !important;
+}
+
+/* ---------- 搜索框 / 预览 / 输入框 / 卡片残留硬编码 ---------- */
+.users-page-search {
+  background: var(--bg-white);
+  color: var(--text-main);
+}
+.shop-bubble-demo { color: var(--text-main); }
+.chat-input-row textarea,
+.tickets-input-row textarea {
+  background: var(--bg-white) !important;
+  color: var(--text-main);
+}
+.stock-admin-input {
+  background: var(--bg-white);
+  color: var(--text-main);
+}
+.game-entry-card {
+  background: linear-gradient(135deg, #241b3d, #2f244d);
+  border-color: #4a3a70;
+}
+.game-entry-title,
+.game-entry-desc { color: var(--text-main); }
+
+/* ---------- 弹窗遮罩 ---------- */
+.modal-overlay { background: rgba(10, 6, 24, 0.68); }

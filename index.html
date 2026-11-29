@@ -1,0 +1,1127 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-page-node-id="gXohEGHePwRL4B56umZ4VE">
+<head data-page-node-id="DzCyMU2SNj47KyiH6rS50J">
+  <meta charset="UTF-8" data-page-node-id="8CAk5VibyPuPlH6HDKRnHv">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" data-page-node-id="u5R2MXeVnARBHGMeCFgHoy">
+  <title>登录 - 鹦鹉论坛 2.0</title>
+  <link rel="icon" href="favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="stylesheet" href="css/common.css" data-page-node-id="wrwzEOGx9Bg5Fmrhb3nUT7">
+  <link rel="stylesheet" href="css/login.css" data-page-node-id="sD1NFD6cJcssYvgwhGDz7X">
+</head>
+<body data-page-node-id="cxZP58OpHK9UVxELxicEpC">
+
+  <!-- 右上角管理员登录按钮 -->
+  <button class="admin-entry" id="adminEntryBtn" title="管理员登录" data-page-node-id="vmIx2GcQuxXDTgcH4IivDl">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" data-page-node-id="XmLB3Z4TFANZlXOpgYkTzE">
+      <path d="M12 2L2 7v10c0 5.55 3.84 9.74 9 11 5.16-1.26 9-5.45 9-11V7l-10-5z" data-page-node-id="jmpLO0c0WhsYpIoLqm8AXl"/>
+    </svg>
+    管理员登录
+  </button>
+
+  <!-- 登录卡片 -->
+  <div class="login-card" data-page-node-id="xRJAd2l9ogSCJ73KPNnel8">
+    <div class="login-header" data-page-node-id="LFnqxa6H00hAcZ0N8vOmma">
+      <h1 data-page-node-id="xJkRPFtQh5ZRO7vK5OYDNG">鹦鹉论坛 2.0</h1>
+      <p data-page-node-id="vQtIeQE9gISJRrpiolmzDz">欢迎回来，登录开始逛论坛</p>
+    </div>
+
+    <!-- Tab 切换 -->
+    <div class="tab-bar" data-page-node-id="pRKcYmuxEKZ53XiE4Jejak">
+      <button class="tab active" data-tab="login" data-page-node-id="jCBT07WK47ap1tXkiApJSF">登录</button>
+      <button class="tab" data-tab="register" data-page-node-id="W7ksvFmIqNhcva7yEFwxow">注册</button>
+    </div>
+
+    <!-- 登录表单 -->
+    <form class="form-panel active" id="loginForm" data-page-node-id="5FPIrUOH70HQ3BmdqYvUoh">
+      <div class="form-item" data-page-node-id="IXbXIFB9bH96jJeiWpvert">
+        <label data-page-node-id="uLzyAU4uVCPO5NJuP3o4jf">用户名</label>
+        <input type="text" class="input" id="loginUsername" placeholder="请输入用户名" maxlength="12" autocomplete="off" data-page-node-id="VsudAaiKxCNM7i0Q6VxjtW">
+      </div>
+      <div class="form-item" data-page-node-id="JGvyfGM893WpfRiUZsTqS5">
+        <label data-page-node-id="L3uMY3VUrLmyllyhYGIZbZ">密码</label>
+        <input type="password" class="input" id="loginPassword" placeholder="请输入密码" data-page-node-id="VUrm0AL71AtlwQ5rF56vgH">
+      </div>
+      <button type="submit" class="btn btn-primary login-btn" data-page-node-id="Y7OCGgbIyeBmgj0XK4o2ek">登 录</button>
+    </form>
+
+    <!-- 注册表单 -->
+    <form class="form-panel" id="registerForm" data-page-node-id="mB33c1lfYwqV4RYehzNv20">
+      <div class="form-item" data-page-node-id="EXjYhKWdzIzuQvJgpXmnXT">
+        <label data-page-node-id="LUtIEqesokZAXjmOWP5k2b">用户名</label>
+        <input type="text" class="input" id="regUsername" placeholder="2~12 个字符" maxlength="12" autocomplete="off" data-page-node-id="8dnmKJR9RyiPbDcpehSzIi">
+      </div>
+      <div class="form-item" data-page-node-id="DkriGOTg0873GxVYEykIJ5">
+        <label data-page-node-id="Q0DDWTDXzDoH0bcI85gOIo">密码</label>
+        <input type="password" class="input" id="regPassword" placeholder="至少 4 个字符" data-page-node-id="A3vd7aPyjBI4U07CrCiora">
+      </div>
+      <div class="form-item" data-page-node-id="73R8Gc9UymUbWuontII4mT">
+        <label data-page-node-id="pWSDBD5m0jKmtZSj9iyCi0">确认密码</label>
+        <input type="password" class="input" id="regPassword2" placeholder="再输一次密码" data-page-node-id="MAeJMTfysCHyhNGPDLunhy">
+      </div>
+      <div class="form-item agree-item">
+        <label class="agree-check">
+          <input type="checkbox" id="agreeCheck">
+          <span class="agree-text">我已阅读并同意
+            <button type="button" class="agree-link" data-agree="terms">《用户协议》</button>和
+            <button type="button" class="agree-link" data-agree="privacy">《隐私条款》</button>
+          </span>
+        </label>
+      </div>
+      <button type="submit" class="btn btn-primary login-btn" data-page-node-id="osTRfDwBTSx1ukk4lFDzGC">注 册</button>
+    </form>
+
+    <!-- 使用指南 / 更新日志入口（登录、注册两个 Tab 都显示） -->
+    <div class="guide-links" data-page-node-id="fecHsJUp3Iz82P1oK2rhAV">
+      <button type="button" class="guide-btn" id="guideBtn" data-page-node-id="dIFEpn23XfFdqucUVrNYMl">使用指南</button>
+      <span class="guide-links-divider" data-page-node-id="SZqtTgN8pp19QxvoH4l9Ca">|</span>
+      <button type="button" class="guide-btn" id="changelogBtn" data-page-node-id="OaLUdgzcEq70Nhj4ZOCBl5">更新日志</button>
+      <span class="guide-links-divider">|</span>
+      <button type="button" class="guide-btn" id="faqBtn">疑难解答</button>
+    </div>
+
+    <!-- 技术标识 -->
+    <div class="powered-by" data-page-node-id="r31hDM3OHBDHSFKtRs4NNb">使用鹦鹉云技术</div>
+
+    <!-- 下载客户端入口 -->
+    <button class="download-client-btn" id="downloadClientBtn">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+        <polyline points="7 10 12 15 17 10"/>
+        <line x1="12" y1="15" x2="12" y2="3"/>
+      </svg>
+      下载电脑客户端
+    </button>
+  </div>
+
+  <!-- 管理员登录弹窗 -->
+  <div class="modal-overlay" id="adminModal" data-page-node-id="hzXsEAQ5jdF56khCYs8xJO">
+    <div class="modal" data-page-node-id="9i5NTZuqMnq6vlQbeKivHW">
+      <h2 class="modal-title" data-page-node-id="PpFuM6cqrlevSvTVuC8892">管理员登录</h2>
+      <p class="modal-desc" data-page-node-id="4F5BdRF41C7BLvJCKHGDLA">请输入管理员密钥</p>
+      <div class="form-item" style="margin-bottom: 20px;" data-page-node-id="WTPg1uETJhzocMNS3tgbQe">
+        <input type="password" class="input" id="adminKey" placeholder="输入密钥" style="text-align: center; letter-spacing: 2px;" data-page-node-id="D1CDycEOfpiYRlcLGsA4IO">
+      </div>
+      <div class="modal-actions" data-page-node-id="3mUhEQIvTGWsjt4tmenUDw">
+        <button class="btn btn-outline" id="adminCancel" data-page-node-id="XOWiIPFypGZCnT1nME2syL">取消</button>
+        <button class="btn btn-primary" id="adminConfirm" data-page-node-id="aMwYMkWPBoI3O0Nio8vndV">确认登录</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 使用指南弹窗 -->
+  <div class="modal-overlay" id="guideModal" data-page-node-id="Vd30ors9Fg0v9aSsS38ZBo">
+    <div class="modal modal-guide" data-page-node-id="CIiRCnqfwn3FbNBTYHpQZL">
+      <h2 class="modal-title" data-page-node-id="iREUyMFPO8unQt0PHTqsKe">使用指南</h2>
+
+      <div class="guide-section" data-page-node-id="ah1qeCw5Do6aqsDhlHb3K6">
+        <div class="guide-section-title" data-page-node-id="gq5I30qesBQ98t9H1gYfjx">一、注册与登录</div>
+        <ol data-page-node-id="ZRpvr1jFFozZQCODQXNNQy">
+          <li data-page-node-id="oEqyopkEQdgVTFdAjZdudP">第一次使用？点上方「注册」，用户名至少 2 个字，密码至少 4 位</li>
+          <li data-page-node-id="oIlTZ3R2dwRYX8pPKJ549B">注册成功会自动登录，直接进入聊天页</li>
+          <li data-page-node-id="WZf855bHhQbjfU89AsgibO">之后回来，点「登录」输入用户名和密码即可</li>
+        </ol>
+      </div>
+
+      <div class="guide-section" data-page-node-id="YKEoEfDp4pNe4itjKF9JCc">
+        <div class="guide-section-title" data-page-node-id="LNhHKShlVSKYYnHAoEH6kX">二、管理员登录</div>
+        <ol data-page-node-id="Hm70xB6lVfUXTk646oYVkG">
+          <li data-page-node-id="YTtsxx6OxX7BsUSpMV0zf9">点右上角「管理员登录」按钮</li>
+          <li data-page-node-id="QF5eFp0sYeMy3lk8DJ70re">在弹出的窗口里输入管理员密钥</li>
+          <li data-page-node-id="YiwIFk9pMfLA0E43icaLNA">密钥正确后，即以「大管理」身份进入</li>
+        </ol>
+      </div>
+
+      <div class="guide-section" data-page-node-id="p6af1pXH7JrrDsRgNB3rEj">
+        <div class="guide-section-title" data-page-node-id="RcIMHxmhhACM5sTkLVhoWX">三、等级制度</div>
+        <ol data-page-node-id="pDiEKQadWDXr1GfBJiOGRF">
+          <li data-page-node-id="OynszkWAp57HRT72DjgZCN"><b data-page-node-id="yITaujz3FgZuSaKk916HrB">普通用户</b>（灰色方块）：注册后默认身份，正常聊天</li>
+          <li data-page-node-id="WCMSDQDGVB2dBBvcaGITvo"><b data-page-node-id="kCqblpuYfN39NMG5DHwcrv">开发者</b>（红色名字）：荣誉身份，无额外权限</li>
+          <li data-page-node-id="GOSaoCr8gJRc2WOEcIw1SH"><b data-page-node-id="erWtwiloyoCHZTZZ4rt4Ao">管理员</b>（橙色名字）：可禁言、封禁、删消息、发广播</li>
+          <li data-page-node-id="Qy56GRpJV2d1kvTKvIASrb"><b data-page-node-id="8bB4pHm4k0UOfj3rVVmcmP">大管理</b>（金色名字）：拥有管理员全部权限，还能随意调整任何成员的身份</li>
+          <li data-page-node-id="4M25AH20Eps7Lzi357hEbp">身份由大管理在「成员管理」页设置；身份高低：大管理 &gt; 管理员 &gt; 开发者 &gt; 普通用户</li>
+        </ol>
+      </div>
+
+      <div class="guide-section" data-page-node-id="kUzpyufGKlIoiqdu3XdPri">
+        <div class="guide-section-title" data-page-node-id="0wEuzBhOmnkUbFZXMHvi26">四、聊天功能</div>
+        <ol data-page-node-id="2YCx9SbARXRdYYrqBLFegm">
+          <li data-page-node-id="UH8kzMrzNFbdsFw29j6ypR">左侧是聊天列表：总群（所有人）+ 与其他用户的单独聊天</li>
+          <li data-page-node-id="g15rUxbpahFXXELEmWRlq0">点任意一个聊天进入对话，底部输入消息，回车发送</li>
+          <li data-page-node-id="0fJJn4YCRjHbAi5AKuckx1">顶部搜索框可以快速找人</li>
+          <li data-page-node-id="EzTmyjDeFu4DXHKxVBlCa4">数据存在云端，手机、电脑、不同浏览器登录都能看到同一份消息</li>
+          <li data-page-node-id="GQ1AwDJNNWSjho0gczq1cV">别人发的新消息会自动同步过来（约 10 秒一次），发送后立即刷新</li>
+          <li data-page-node-id="8SZaSn31nl35NOWHFuLQqj">每条消息最多 200 个字，超过无法发送</li>
+          <li data-page-node-id="a3xJFFvkpP5JhDBarEEZSE"><b data-page-node-id="nbkwYt3dfpas6BjD0JQ0Yi">消息撤回</b>：鼠标悬停自己发的消息，点气泡左侧的「撤回」，所有人会看到"xx 撤回了一条消息"</li>
+          <li data-page-node-id="AhGGdgGMOV93tr0FHgiEEu">总群最多保留最近 200 条消息，私聊最多 50 条，更早的自动清理</li>
+          <li data-page-node-id="XoW8N8IQpuY3EmgMMgQl6T"><b data-page-node-id="u4ULdd4wOlDMl8BlwIcWuH">@ 语法</b>：<b data-page-node-id="Ums5FhZ8dMm75F2zJfaMnH">@用户名</b> 关联对方（对方群里出现红点提醒）；<b data-page-node-id="cHN6RZpnfBc1pxYAL15mEf">@文字</b> 把文字加粗；想打出 @ 符号就输入 <b data-page-node-id="pN1wIRcdlzpc9UyFPO9YGv">@@</b></li>
+          <li data-page-node-id="5x7HdeKQe1BCgpXbzqMy5e"><b data-page-node-id="JG4Ihq7UOmh2vNo67GBjnK">发送链接</b>：消息里写 <b data-page-node-id="pIcvRQZWszmLSVDMA1pIrT">http://</b> 或 <b data-page-node-id="fDoLPw76wicMpLFIAJhbVx">https://</b> 开头的网址，会自动变成可点击的链接</li>
+          <li data-page-node-id="1RcTAdt7EDrLhbz1dDAzS9"><b data-page-node-id="ezJRSNnny8FWsdIF3DJU6P">换头像</b>：点聊天页左上角自己的头像，上传一张图片（2MB 以内）当头像，全班都能看到</li>
+          <li data-page-node-id="1RcTAdt7EDrLhbz1dDAzS9"><b data-page-node-id="ezJRSNnny8FWsdIF3DJU6P">金币与工单</b>：聊天页顶部每天签到 +2 金币；点「工单」提更新建议，被管理员采纳 +10 金币</li>
+          <li><b>界面导航</b>：左侧 6 个 Tab 切换不同功能——总群（聊天）/ 用户（成员）/ 工单（建议）/ 设置（头像/密码/背景）/ 我的（个人信息+签到）/ 文件（互传）</li>
+        </ol>
+      </div>
+
+      <div class="guide-section" data-page-node-id="ipDjDKaX9SS4pJk1AP0HFq">
+        <div class="guide-section-title" data-page-node-id="32w0v3OBmqg75rmFl7BPj7">五、管理员特权</div>
+        <ol data-page-node-id="Uo91dOmoj9jNc92DUB9Z7j">
+          <li data-page-node-id="BhnzeSP94EnqBEqUDkhZBh">删除消息：鼠标悬停任意消息，点气泡右上角的 ×</li>
+          <li data-page-node-id="paVluagmJFdJUNJO9CV420">发布广播：点顶部「发布广播」，广播会发到总群，所有人可见</li>
+          <li data-page-node-id="n66MPIS6Aztw7Ue3jMVyNI">成员管理：点顶部「成员管理」，可以封禁用户（无法登录）或设置禁言（无法发言）</li>
+          <li data-page-node-id="KW5j48UPwps3wJwoWVkoCD">彻底删除：在成员管理里可永久删除某个用户和他发过的全部消息，不可恢复</li>
+          <li data-page-node-id="uapUiFU1n7dgDxuOv74mAP">清空全部消息：在成员管理里可一键清空所有聊天的全部消息（紧急操作，需输入确认）</li>
+          <li data-page-node-id="rLPSeCEgaoGYJ8JG6qJETk">调整身份：只有大管理可以，在成员管理页的「身份」下拉框里选择即可</li>
+        </ol>
+      </div>
+
+      <div class="guide-section" data-page-node-id="Fz1gU2ooQSOB2t1yOhRNei">
+        <div class="guide-section-title" data-page-node-id="UGsJAnZhLsDetIfhRJOGVA">六、论坛规则（必读）</div>
+        <ol data-page-node-id="yVRHQBV2njbtNtEIpMWXho">
+          <li data-page-node-id="VwKIMRCln4kwj4tobuuDTM"><b data-page-node-id="O9o7WmerRYy4kslMFpEk3x">不允许批量注册账号。</b>每人只注册一个自己的账号，重复注册、乱建账号的会被管理员直接删除</li>
+          <li data-page-node-id="R8goiKG20CSGO3Hb2oAWb0"><b data-page-node-id="i8cTCMZnKYkaxOf0D91vP2">不允许刷屏。</b>不要连续发送大量无意义消息，刷屏会被禁言，情节严重的封号或删除</li>
+          <li data-page-node-id="dYEFZmcuMyst0V7MdWMEad"><b data-page-node-id="2xkC0aiYxDq9JcOrAETD5R">禁止骂人。</b>消息里含违禁词（脏话等）的，发送时会被自动替换成一句随机的战场古诗</li>
+          <li data-page-node-id="Ghugaukcu57bjjY5ZkWOUb">文明聊天，不要骂人、不要发别人的隐私信息</li>
+          <li data-page-node-id="kWDAFDmDtxIcYEIgMbjFsb">违反规则的账号，管理员有权封禁或永久删除（包括全部聊天记录）</li>
+        </ol>
+      </div>
+
+      <div class="guide-section" data-page-node-id="kDDF8mJ3W9qlcW2jcNN9Ns">
+        <div class="guide-section-title" data-page-node-id="YN0WEEp5Z0mYrioxTKvyvm">七、文件互传</div>
+        <ol data-page-node-id="EgcO0413B82oF0QJdfEI6T">
+          <li data-page-node-id="GLk66OJLajGqXosUACdyej">聊天页顶部点「文件互传」进入</li>
+          <li data-page-node-id="wRzAplRokDwYnAxrydmaWq">共 5 个通道，每个通道可放一个不超过 20MB 的文件</li>
+          <li data-page-node-id="BpeynZ7pDHYmkWdGxvBEm2">上传时设置下载密码，把通道号和密码告诉对方即可</li>
+          <li data-page-node-id="CDADq9Uwv0iRHhDRQBYQIF">对方输入正确密码后下载文件，下载后通道自动清空，变回空闲</li>
+          <li data-page-node-id="jsozsAXlargWF3cD8MJqlx">文件超过 3 天无人领取会自动清除</li>
+          <li data-page-node-id="RtqhhE0RIGHZ1kDoCOQATY"><b data-page-node-id="t1TO8wZcXCZ8e4WjqS45aG">文件撤回</b>：上传者可以随时撤回自己传的文件，文件删除、通道变回空闲</li>
+          <li data-page-node-id="rlgxUcHNvtqubThyf3rc8p">管理员可以随时手动清空任意通道（无需密码）</li>
+        </ol>
+      </div>
+
+      <div class="modal-actions" data-page-node-id="DK6cQpuKp5rOkOarPFJ18U">
+        <button class="btn btn-primary" id="guideClose" data-page-node-id="RqA4LTfGSFay1RSLt1Ms4G">知道了</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 更新日志弹窗 -->
+  <!--版本命名规则:月份.日期(两位前导零).那天更新的序号然后一个字母(f表示修复,u表示更新)-->
+  <div class="modal-overlay" id="changelogModal" data-page-node-id="yGBDzRuUIYHOM5RX3g2EtC">
+    <div class="modal modal-guide" data-page-node-id="IuiJWBGJoCMxXviMGDYKGL">
+      <h2 class="modal-title" data-page-node-id="Pw96LApZWeCU5GMbqXVQN9">更新日志</h2>
+      <div class="log-item">
+        <div class="log-head">
+          <span class="log-version">11.28.2f 修复撤回按钮消失</span>
+          <span class="log-date">2026-11-28</span>
+        </div>
+        <ul>
+          <li>移除视口外跳过渲染的样式：它会裁剪超出消息边界的撤回/删除按钮</li>
+          <li>其余流畅度优化（增量追加、平滑滚动、Tab 淡入、拖影）保留</li>
+        </ul>
+      </div>
+      <div class="log-item">
+        <div class="log-head">
+          <span class="log-version">11.28.1u 聊天流畅度优化</span>
+          <span class="log-date">2026-11-28</span>
+        </div>
+        <ul>
+          <li>视口外的消息跳过渲染，长聊天记录滚动更省</li>
+          <li>新消息只往尾部追加，不再整张列表销毁重建</li>
+          <li>滚动改为平滑跟随，聊天区滚动不带动整页；切 Tab 加淡入，快速滚动带方向拖影</li>
+        </ul>
+      </div>
+      <div class="log-item">
+        <div class="log-head">
+          <span class="log-version">11.27.6u 站内新消息弹窗</span>
+          <span class="log-date">2026-11-27</span>
+        </div>
+        <ul>
+          <li>有新消息时页面右上角弹通知卡片，不依赖浏览器通知权限，HTTP 下也能用</li>
+          <li>总群、群聊、私聊都支持；点卡片直接跳到对应聊天，6 秒后自动消失</li>
+          <li>正在看的聊天不弹、自己发的不弹、悄悄话内容不泄露；同时来多条时按聊天合并，最多 3 张</li>
+        </ul>
+      </div>
+      <div class="log-item">
+        <div class="log-head">
+          <span class="log-version">11.27.5u 撤回工单带回内容</span>
+          <span class="log-date">2026-11-27</span>
+        </div>
+        <ul>
+          <li>撤回工单后会把原来的内容填回输入框，改完可以直接重新提交</li>
+          <li>和撤回聊天消息的行为保持一致</li>
+        </ul>
+      </div>
+      <div class="log-item">
+        <div class="log-head">
+          <span class="log-version">11.27.4f 编辑简介带入原文</span>
+          <span class="log-date">2026-11-27</span>
+        </div>
+        <ul>
+          <li>修复：点「编辑简介」时弹窗是空的，现在会显示已有简介，字数也同步</li>
+        </ul>
+      </div>
+      <div class="log-item">
+        <div class="log-head">
+          <span class="log-version">11.27.3u 工单支持麻雀输入法</span>
+          <span class="log-date">2026-11-27</span>
+        </div>
+        <ul>
+          <li>工单输入区新增「🕊️ 麻雀」按钮，在没有中文输入法的电脑上也能用拼音提交建议</li>
+          <li>切换页面时自动关闭输入法面板，避免文字输入到错误的位置</li>
+        </ul>
+      </div>
+      <div class="log-item">
+        <div class="log-head">
+          <span class="log-version">11.27.2f 禁言期间禁止发工单</span>
+          <span class="log-date">2026-11-27</span>
+        </div>
+        <ul>
+          <li>修复 Bug：被禁言的用户仍然能提交更新建议（工单）</li>
+          <li>现在禁言期间工单输入框和提交按钮会锁定，解禁后自动恢复</li>
+          <li>服务端也加了一道校验，改本地时间也无法绕过禁言发消息或发工单</li>
+        </ul>
+      </div>
+      <div class="log-item">
+        <div class="log-head">
+          <span class="log-version">11.27.1f 修复背景漏页</span>
+          <span class="log-date">2026-11-27</span>
+        </div>
+        <ul>
+          <li>修复：更换聊天背景后，商店和设置页面不显示背景的问题</li>
+          <li>现在背景会应用到全部 Tab，包括商店、设置、文件互传等页面</li>
+        </ul>
+      </div>
+      <div class="log-item">
+        <div class="log-head">
+          <span class="log-version">11.22.2u 整理代码注释</span>
+          <span class="log-date">2026-11-22</span>
+        </div>
+        <ul>
+          <li>统一全项目代码注释：移除过时的内部版本号标记，版本历史统一以更新日志为准</li>
+          <li>修正几处与代码不符的注释说明（密码加密方式、消息保留条数、字数上限等）</li>
+          <li>修复：个人简介字数上限后端原来是 100 字，与界面的 300 字不一致，现已统一为 300 字</li>
+        </ul>
+      </div>
+      <div class="log-item">
+        <div class="log-head">
+          <span class="log-version">11.22.1f 修复注册报错</span>
+          <span class="log-date">2026-11-22</span>
+        </div>
+        <ul>
+          <li>修复注册时提示「Cannot read properties of undefined (reading 'digest')」的问题</li>
+          <li>原因：网站用 HTTP 访问，浏览器不提供加密接口，导致注册/管理员密钥无法计算密码哈希</li>
+          <li>现在用纯 JS 实现哈希，HTTP 下也能正常注册，不影响原有密码</li>
+          <li>修复改名后工单里的署名不跟着变的问题</li>
+          <li>修复接金币小游戏在鸿蒙系统上不显示金币的问题（改用图形绘制，不再依赖新 Emoji）</li>
+          <li>优化接金币小游戏流畅度：改用显卡加速的位移方式，电脑上运行更顺滑</li>
+        </ul>
+      </div>
+      <div class="log-item">
+        <div class="log-head">
+          <span class="log-version">11.20.2f 文件通道防覆盖</span>
+          <span class="log-date">2026-11-20</span>
+        </div>
+        <ul>
+          <li>修复严重 Bug：已有文件的通道，点击仍能上传并覆盖原文件的问题</li>
+          <li>现在有文件的通道不能上传，必须先下载或清除；多人抢同一通道也不会互相覆盖</li>
+        </ul>
+      </div>
+      <div class="log-item">
+        <div class="log-head">
+          <span class="log-version">11.20.1u B站视频嵌入</span>
+          <span class="log-date">2026-11-20</span>
+        </div>
+        <ul>
+          <li>「链接」按钮现在支持 B站视频：粘贴完整的 bilibili.com 视频链接，会自动转成官方播放器嵌入聊天，可以直接看</li>
+          <li>支持 BV 号、av 号、分P链接；注意请用完整链接，b23.tv 短链识别不了</li>
+        </ul>
+      </div>
+      <div class="log-item">
+        <div class="log-head">
+          <span class="log-version">11.16.1u 麻雀输入法</span>
+          <span class="log-date">2026-11-16</span>
+        </div>
+        <ul>
+          <li>新增「麻雀输入法」：NoiLinux（NOI 考试环境）没有中文输入法时，点聊天框上的「🕊️ 麻雀」按钮，用虚拟键盘拼拼音打中文</li>
+          <li>内置约 900 个常用字拼音词典 + 常用短语一键上屏，纯前端实现，不依赖系统输入法</li>
+          <li>修复工单区头像：之前误显示成蓝色方块，现在正确显示真实头像图片和头像框</li>
+        </ul>
+      </div>
+      <div class="log-item">
+        <div class="log-head">
+          <span class="log-version">11.15.1u 悬停信息卡 + 股票自选股数</span>
+          <span class="log-date">2026-11-15</span>
+        </div>
+        <ul>
+          <li>悬停信息卡：鼠标放到头像、名字或用户行上，浮出对方的身份、金币、持股、在线状态和简介</li>
+          <li>商店股票面板支持「自选股数」：想买几股填几股，实时算价、显示买后剩多少，还有 ±1/±10 步进和「全仓」快捷按钮</li>
+          <li>卖出同样支持填股数，不再只能买卖 1 股</li>
+          <li>鼠标放到股票卡片上，浮出当前价、今日涨跌、最多能买几股</li>
+        </ul>
+      </div>
+      <div class="log-item">
+        <div class="log-head">
+          <span class="log-version">11.14.1u 自定义 CSS 皮肤</span>
+          <span class="log-date">2026-11-14</span>
+        </div>
+        <ul>
+          <li>设置里新增「自定义样式」：选择本机一个 .css 文件，用自己的皮肤改论坛外观</li>
+          <li>样式只对你自己生效，存在本机，不会上传给别人看</li>
+          <li>客户端版暂不支持（仅网页版）</li>
+        </ul>
+      </div>
+      <div class="log-item">
+        <div class="log-head">
+          <span class="log-version">11.8.1u 自定义框制作器升级</span>
+          <span class="log-date">2026-11-08</span>
+        </div>
+        <ul>
+          <li>头像框「彩虹多色」可自定义 2~6 个颜色（不再是写死的四色）</li>
+          <li>头像框「修仙光效」可自定义光效循环的颜色（仙气会在这几个颜色间流转）</li>
+          <li>后台制作器重做：可随时增删颜色、实时预览效果</li>
+        </ul>
+      </div>
+      <div class="log-item">
+        <div class="log-head">
+          <span class="log-version">11.7.1f 头像框样式 + 刷新修复</span>
+          <span class="log-date">2026-11-07</span>
+        </div>
+        <ul>
+          <li>修复：自定义头像框/消息框在刷新页面后消失，必须进一次商店才显示的问题</li>
+          <li>自定义头像框新增「彩虹多色」和「修仙光效」两种样式（与单色二选一）</li>
+        </ul>
+      </div>
+      <div class="log-item">
+        <div class="log-head">
+          <span class="log-version">11.6.1u 自定义头像框/消息框</span>
+          <span class="log-date">2026-11-06</span>
+        </div>
+        <ul>
+          <li>管理员可在后台自定义并上架「头像框」和「消息框」（聊天气泡皮肤）</li>
+          <li>上架后出现在商店，同学可用金币购买佩戴，展示在头像和聊天气泡上</li>
+        </ul>
+      </div>
+      <div class="log-item">
+        <div class="log-head">
+          <span class="log-version">11.5.1u 图片软件内查看</span>
+          <span class="log-date">2026-11-05</span>
+        </div>
+        <ul>
+          <li>点聊天里的图片，直接在软件内放大预览，不再跳转浏览器</li>
+          <li>解决客户端点图片时调起 Edge 被安全软件误报的问题</li>
+        </ul>
+      </div>
+      <div class="log-item">
+        <div class="log-head">
+          <span class="log-version">11.1.4u 客户端下载入口</span>
+          <span class="log-date">2026-11-01</span>
+        </div>
+        <ul>
+          <li>登录页新增「下载电脑客户端」按钮，一键下载 Windows 客户端（安装版 + 绿色版）</li>
+          <li>客户端可安装到电脑，双击图标即用，数据与网页版实时同步</li>
+        </ul>
+      </div>
+      <div class="log-item">
+        <div class="log-head">
+          <span class="log-version">11.1.1f 改名同步修复</span>
+          <span class="log-date">2026-11-01</span>
+        </div>
+        <ul>
+          <li>修复：改名后历史聊天记录里的名字不会跟着变（之前存的是发送时的名字快照）</li>
+          <li>现在消息显示名按用户 UID 实时查当前用户名，改名后所有历史消息、撤回提示、通知都会显示新名字</li>
+        </ul>
+      </div>
+      <div class="log-item">
+        <div class="log-head">
+          <span class="log-version">10.28.1u 网址插图片视频</span>
+          <span class="log-date">2026-10-28</span>
+        </div>
+        <ul>
+          <li>发送图片/视频时，可以点「链接」按钮，粘贴网址直接插入图片或视频</li>
+          <li>支持自动识别图片/视频类型，也可以手动指定</li>
+        </ul>
+      </div>
+      <div class="log-item">
+        <div class="log-head">
+          <span class="log-version">10.17.3u 安全加固</span>
+          <span class="log-date">2026-10-17</span>
+        </div>
+        <ul>
+          <li>修复了严重安全漏洞：之前任何人一条命令就能改金币、改身份、删消息、看密码</li>
+          <li>写操作改走服务器安全接口（带密钥 + 数据库参数校验），匿名直连数据库已无效</li>
+          <li>密码从明文改成 SHA-256 加密存储，就算数据库泄露也还原不了原密码</li>
+          <li>管理后台加了独立登录密码（账号 xiaobu）</li>
+        </ul>
+      </div>
+      <div class="log-item">
+        <div class="log-head">
+          <span class="log-version">10.17.2u 聊天发视频</span>
+          <span class="log-date">2026-10-17</span>
+        </div>
+        <ul>
+          <li>聊天新增「视频」按钮，可发送 1MB 以内的小视频，直接点开就能播放</li>
+          <li>视频存服务器 chat-videos/ 目录，和图片一样走 Storage 上传</li>
+        </ul>
+      </div>
+      <div class="log-item">
+        <div class="log-head">
+          <span class="log-version">10.17.1u 接金币小游戏</span>
+          <span class="log-date">2026-10-17</span>
+        </div>
+        <ul>
+          <li>商店新增「接金币小游戏」：左右移动篮子接住掉落的金币，躲开炸弹</li>
+          <li>每局 30 秒，每 5 分换 1 金币，单局最多 10 金币；每天限玩 5 次，防止无限刷金币</li>
+        </ul>
+      </div>
+      <div class="log-item">
+        <div class="log-head">
+          <span class="log-version">10.11.1u 炫酷登录</span>
+          <span class="log-date">2026-10-11</span>
+        </div>
+        <ul>
+          <li>商店新增「炫酷登录」商品（30 金币）：购买后，登录时所有在线用户的屏幕都会播放一段炫酷特效</li>
+          <li>特效会在其他同学的页面自动弹出「xxx 闪亮登场」光效，约 3 秒后自动消失</li>
+        </ul>
+      </div>
+      <div class="log-item">
+        <div class="log-head">
+          <span class="log-version">10.9.1u 金币转账</span>
+          <span class="log-date">2026-10-09</span>
+        </div>
+        <ul>
+          <li>新增转账：聊天里输入「用户名%数量」即可送金币，例如「小明%10」送小明 10 金币</li>
+          <li>转账成功后群里会显示一条金色提示，双方金币实时变动</li>
+        </ul>
+      </div>
+      <div class="log-item">
+        <div class="log-head">
+          <span class="log-version">10.6.1u 撤回自动回填</span>
+          <span class="log-date">2026-10-06</span>
+        </div>
+        <ul>
+          <li>撤回消息后，原内容会自动填回输入框，方便修改重发（图片消息除外）</li>
+        </ul>
+      </div>
+      <div class="log-item">
+        <div class="log-head">
+          <span class="log-version">10.4.5u 大管理调价</span>
+          <span class="log-date">2026-10-04</span>
+        </div>
+        <ul>
+          <li>大管理可以在商店的股票面板里手动设定股价（范围 10~20，精确到一位小数）</li>
+        </ul>
+      </div>
+      <div class="log-item">
+        <div class="log-head">
+          <span class="log-version">10.4.4u 商店金币榜</span>
+          <span class="log-date">2026-10-04</span>
+        </div>
+        <ul>
+          <li>金币商店新增「金币榜」，展示金币最多的前五名（前三名有奖牌 🥇🥈🥉，自己高亮标出）</li>
+        </ul>
+      </div>
+      <div class="log-item">
+        <div class="log-head">
+          <span class="log-version">10.4.3u 放宽字数限制</span>
+          <span class="log-date">2026-10-04</span>
+        </div>
+        <ul>
+          <li>消息字数限制 50 → 200 字</li>
+          <li>工单字数限制 100 → 400 字</li>
+          <li>个人简介字数限制 100 → 300 字</li>
+        </ul>
+      </div>
+      <div class="log-item">
+        <div class="log-head">
+          <span class="log-version">10.4.2u @所有人广播</span>
+          <span class="log-date">2026-10-04</span>
+        </div>
+        <ul>
+          <li>聊天里输入「@所有人」（或 @全体成员、@全体）可广播给全班，所有人都会收到红点提醒</li>
+          <li>@所有人 以金色高亮显示，和普通 @用户名 区分</li>
+        </ul>
+      </div>
+      <div class="log-item">
+        <div class="log-head">
+          <span class="log-version">10.4.1u 修仙头像框 + 方形头像</span>
+          <span class="log-date">2026-10-04</span>
+        </div>
+        <ul>
+          <li>金币商店新增「修仙框」，青金双色灵气描边 + 呼吸光晕，联动「鹦鹉修仙」</li>
+          <li>全站头像框由圆形改为方形（个人主页、用户列表、商店预览等）</li>
+        </ul>
+      </div>
+      <div class="log-item">
+        <div class="log-head">
+          <span class="log-version">10.3.1f 修复僵尸私聊项</span>
+          <span class="log-date">2026-10-03</span>
+        </div>
+        <ul>
+          <li>修复「删除用户后，会话列表仍显示『私聊』占位项」的问题：现在已删号用户的私聊入口会自动隐藏</li>
+          <li>快捷私聊列表会自动清理已删号的用户</li>
+        </ul>
+      </div>
+      <div class="log-item">
+        <div class="log-head">
+          <span class="log-version">10.2.2u 快捷私聊</span>
+          <span class="log-date">2026-10-02</span>
+        </div>
+        <ul>
+          <li>新增快捷私聊：和某人私聊过后，对方会固定显示在左侧会话列表，以后点一下就能直接打开</li>
+          <li>快捷私聊存在本地，即使聊天记录被清理也不会消失</li>
+        </ul>
+      </div>
+      <div class="log-item">
+        <div class="log-head">
+          <span class="log-version">10.2.1u 取消发图数量限制</span>
+          <span class="log-date">2026-10-02</span>
+        </div>
+        <ul>
+          <li>取消「每个聊天最多 3 张图片」的限制，现在想发多少张发多少张（单张仍限 1MB 以内）</li>
+        </ul>
+      </div>
+      <div class="log-item">
+        <div class="log-head">
+          <span class="log-version">10.1.7u 文件下载后彻底删除</span>
+          <span class="log-date">2026-10-01</span>
+        </div>
+        <ul>
+          <li>文件互传改为「下载后彻底删除」：文件完整下载到本地后，立即删除服务器上的文件并清空通道，不再残留</li>
+          <li>修复原「延迟 3 秒删」不可靠的问题，现在下载时机可靠，不会出现文件没下完就被删</li>
+        </ul>
+      </div>
+      <div class="log-item">
+        <div class="log-head">
+          <span class="log-version">10.1.6u 聊天发图片</span>
+          <span class="log-date">2026-10-01</span>
+        </div>
+        <ul>
+          <li>聊天新增「发图」按钮，可以在总群、群聊、私聊里发图片消息（1MB 以内）</li>
+          <li>图片消息在会话列表显示为「[图片]」预览</li>
+          <li>图片消息在会话列表显示为「[图片]」预览</li>
+        </ul>
+      </div>
+      <div class="log-item">
+        <div class="log-head">
+          <span class="log-version">10.1.5u 群聊标志 + 品牌更名</span>
+          <span class="log-date">2026-10-01</span>
+        </div>
+        <ul>
+          <li>创建群聊时可以设置「群聊标志」图片（1MB 以内），显示为群头像</li>
+          <li>新建群聊从弹输入框升级为表单弹窗（群名 + 可选标志图片，含预览）</li>
+          <li>全站品牌名升级为「鹦鹉论坛 2.0」，开启 2.0 时代</li>
+          <li>消息轮询频率从 10 秒提升到 2 秒，聊天更实时</li>
+        </ul>
+      </div>
+      <div class="log-item">
+        <div class="log-head">
+          <span class="log-version">10.1.4u 网站图标上线</span>
+          <span class="log-date">2026-10-01</span>
+        </div>
+        <ul>
+          <li>全新绿色窗口徽标图标（Win11 风格），浏览器标签页、收藏夹、手机主屏都会显示</li>
+          <li>全站四个页面（登录/聊天/管理/文件）统一接入</li>
+        </ul>
+      </div>
+      <div class="log-item">
+        <div class="log-head">
+          <span class="log-version">10.1.3u 后端迁移自建服务器</span>
+          <span class="log-date">2026-10-01</span>
+        </div>
+        <ul>
+          <li>后端从国外 Supabase 迁移到国内自建服务器（阿里云），聊天延迟从几百毫秒降到几十毫秒</li>
+          <li>数据全部搬迁：15 个用户、364 条消息、群聊、工单、金币、头像都原样保留</li>
+          <li>文件互传、头像上传改用自建存储，下载速度大幅提升（200M 带宽）</li>
+        </ul>
+      </div>
+
+      <div class="log-item">
+        <div class="log-head">
+          <span class="log-version">10.1.2u 用户界面改版</span>
+          <span class="log-date">2026-10-01</span>
+        </div>
+        <ul>
+          <li>用户页顶部新增两个统计框：总用户数、在线用户数（仿管理界面风格）</li>
+          <li>个人简介显示在用户横条中间，超长自动省略号</li>
+          <li>用户名统一限制 2~12 字（注册/登录/改名都补上了上限校验）</li>
+        </ul>
+      </div>
+
+      <div class="log-item">
+        <div class="log-head">
+          <span class="log-version">10.1.1f 修复工单越权</span>
+          <span class="log-date">2026-10-01</span>
+        </div>
+        <ul>
+          <li>修复 Bug：普通「管理员」不再能采纳/删除工单，只有大管理（super_admin）可以操作</li>
+        </ul>
+      </div>
+
+      <div class="log-item">
+        <div class="log-head">
+          <span class="log-version">9.30.1u 个人简介 + 工单撤回</span>
+          <span class="log-date">2026-09-30</span>
+        </div>
+        <ul>
+          <li>个人简介：在「我的」里编辑（最多 300 字），别人点你头像看主页时就能看到</li>
+          <li>工单撤回：自己提交的建议，在未被采纳前可以撤回</li>
+        </ul>
+      </div>
+
+      <div class="log-item">
+        <div class="log-head">
+          <span class="log-version">9.26.1u 个人主页 + 文件提速</span>
+          <span class="log-date">2026-09-26</span>
+        </div>
+        <ul>
+          <li>个人主页：在用户列表点击某个同学，可查看他的资料卡片（头像/身份/金币/注册时间/在线状态），并可直接发私聊</li>
+          <li>文件下载提速：改成浏览器原生下载，点下载立即开始，不再等整个文件先拉到内存</li>
+          <li>文件过期时间从 7 天改为 3 天（无人领取自动清除）</li>
+        </ul>
+      </div>
+
+      <div class="log-item">
+        <div class="log-head">
+          <span class="log-version">9.25.1u 注册审批</span>
+          <span class="log-date">2026-09-25</span>
+        </div>
+        <ul>
+          <li>注册不再立刻建号：提交后需大管理在「注册申请审批」里批准才能真正登录</li>
+          <li>管理界面原本的「更新建议（工单）」区改成了「注册申请审批」：可批准 / 拒绝注册申请</li>
+          <li>批准后新账号默认是普通用户，并赠送 20 金币；拒绝则删除申请、对方需重新注册</li>
+          <li>聊天页的「工单 Tab」仍然保留，提交建议功能不受影响</li>
+        </ul>
+      </div>
+
+      <div class="log-item">
+        <div class="log-head">
+          <span class="log-version">9.19.1u 群聊</span>
+          <span class="log-date">2026-09-19</span>
+        </div>
+        <ul>
+          <li>「总群」升级为「群聊」：左侧恢复会话列表，可查看自己加入的所有群聊</li>
+          <li>每人可创建最多 3 个群聊；支持邀请链接/邀请码，别人点击即可加入</li>
+          <li>没加入的群聊不可见；管理员自动加入所有群聊</li>
+          <li>群成员管理：普通成员可退出群聊，群主可踢出成员、解散群聊（解散后聊天记录一并清除）</li>
+          <li>管理员拥有群主同等权力（可踢人、解散任意群聊）；删除用户时自动解散他创建的群聊</li>
+          <li># 定向消息：#用户名 只对发送者和该用户可见（管理员也看不到，尊重隐私），不用再开私聊；## 转义字面 #</li>
+          <li>改名卡：改名需消耗改名卡，7 金币一张（管理员免费改名）</li>
+          <li>用户页改版：改成横向列表行，每行显示头像、名称、金币、在线状态和私聊按钮，标题显示总用户数</li>
+        </ul>
+      </div>
+
+      <div class="log-item">
+        <div class="log-head">
+          <span class="log-version">9.13.1f 头像框收藏</span>
+          <span class="log-date">2026-09-13</span>
+        </div>
+        <ul>
+          <li>修复：买多个头像框会互相覆盖、先买的又要重新购买的问题</li>
+          <li>已拥有的头像框永久保留，可随时在商店里切换「佩戴」，不再重复扣金币</li>
+          <li>撤回按钮改为常显，不用鼠标悬停就能看到</li>
+          <li>修复：文件互传里点击下载后只提示「下载开始」但文件不落地的问题</li>
+        </ul>
+      </div>
+
+      <div class="log-item">
+        <div class="log-head">
+          <span class="log-version">9.12.2u 股票</span>
+          <span class="log-date">2026-09-12</span>
+        </div>
+        <ul>
+          <li>商店顶部新增「鹦鹉股票」：股价在 10~20 之间一位小数，每天波动一次</li>
+          <li>可按当前股价买入/卖出，低买高卖赚差价；持股和盈亏实时显示</li>
+          <li>涨红跌绿（符合 A 股习惯）</li>
+        </ul>
+      </div>
+
+      <div class="log-item">
+        <div class="log-head">
+          <span class="log-version">9.12.1u 金币商店</span>
+          <span class="log-date">2026-09-12</span>
+        </div>
+        <ul>
+          <li>侧边栏新增「商店」Tab，可用金币购买商品</li>
+          <li>头像框（20 金币）：金框 / 彩虹框 / 火焰框 / 海洋框 / 森林框 / 星空框，购买后头像自动套框</li>
+          <li>一日管理员（50 金币）：24 小时内可删除消息、删除工单；不能采纳工单、不能进管理员面板</li>
+          <li>同时移除了金币等级分段（平民/学者/智者/长老/传奇），金币改为纯积分</li>
+        </ul>
+      </div>
+
+      <div class="log-item">
+        <div class="log-head">
+          <span class="log-version">9.09.1u 系统通知</span>
+          <span class="log-date">2026-09-09</span>
+        </div>
+        <ul>
+          <li>设置页新增「系统通知」开关：开启后，来新消息（总群）会弹浏览器系统通知</li>
+          <li>仅当标签页还开着时才会提示：切到后台/别的标签页也能收到，标签页关闭就不提示</li>
+          <li>正在看总群时不弹（已经看到了）；自己发的消息不弹；开启后首次只记录不弹历史消息</li>
+        </ul>
+      </div>
+
+      <div class="log-item">
+        <div class="log-head">
+          <span class="log-version">9.05.4u 控制入口与管理员免登录</span>
+          <span class="log-date">2026-09-05</span>
+        </div>
+        <ul>
+          <li>左侧导航栏新增「控制」Tab，仅大管理可见，点进去直达管理员界面</li>
+          <li>管理员界面（admin.html）改为免登录：构造 super_admin 兜底身份直接进入，免去密钥输入（部署地址不公开，信任环境）</li>
+          <li>管理员界面新增内存占用饼图（环形图，每 2 秒刷新，颜色按占用率分档：绿 / 橙 / 红）</li>
+          <li>修复文件上传：补齐 file_channels 表的 8 个字段（file_name / file_token / file_type / file_size / password / uploader_id / uploader_name / uploaded_at），老项目升级 SQL 写入接入指南</li>
+        </ul>
+      </div>
+
+      <div class="log-item">
+        <div class="log-head">
+          <span class="log-version">9.05.3f IM 布局重构</span>
+          <span class="log-date">2026-09-05</span>
+        </div>
+        <ul>
+          <li>整体 UI 改造为仿 IM 软件：左侧窄导航栏（头像 + 金币 + 6 个 Tab）+ 右侧主区域按 Tab 切换</li>
+          <li>6 个 Tab：总群（聊天）/ 用户（成员网格）/ 工单（聊天风格）/ 设置（4 个功能卡片）/ 我的（个人信息）/ 文件（互传）</li>
+          <li>设置页改造：修改用户名、修改密码、换头像、聊天背景 4 个入口集中在此</li>
+          <li>我的页改造：个人信息卡片展示金币、等级（5 段）、注册时间、在线状态，签到和退出按钮在此</li>
+          <li>用户页：成员按金币排序，私聊按钮挂 @红点提示</li>
+          <li>文件页：5 个通道卡片直接嵌入，不再跳转 transfer.html</li>
+          <li>新增 5 段等级（v3.3）：平民 / 学者 / 智者 / 长老 / 传奇，按金币 0/50/200/500/1000 升级</li>
+          <li>新增 cloud.js 方法：updateUsername / updatePassword（修改用户名/密码）</li>
+          <li>聊天背景现在对所有 Tab 都生效，不只是总群</li>
+        </ul>
+      </div>
+
+      <div class="log-item">
+        <div class="log-head">
+          <span class="log-version">9.05.2u 金币与工单</span>
+          <span class="log-date">2026-09-05</span>
+        </div>
+        <ul>
+          <li>新增金币系统：聊天页顶部显示金币余额，每日签到 +2 金币</li>
+          <li>新增工单（更新建议）：聊天页点「工单」提交建议，每条最多 100 字，最多保留 100 条</li>
+          <li>管理员在成员管理页能看到全部工单，可「采纳」或「删除」；采纳后提出者 +10 金币</li>
+        </ul>
+      </div>
+
+      <div class="log-item" data-page-node-id="klu2lmk2pKCAyTc2ZEq9Di">
+        <div class="log-head" data-page-node-id="BDwUDpvANkOpkEOrt0rnJF">
+          <span class="log-version" data-page-node-id="JXqlO1V1RmkE8H0oSRmpsJ">9.05.1u 换头像</span>
+          <span class="log-date" data-page-node-id="l9MMnlNRSEiEwjnq20wVAr">2026-09-05</span>
+        </div>
+        <ul data-page-node-id="EhDDupi4rmi9WvShlj7MEt">
+          <li data-page-node-id="Ibs0L4friWHLgZtFaXnv4C">新增：点聊天页左上角自己的头像，可以上传图片当头像（2MB 以内）</li>
+          <li data-page-node-id="MbCoDxu6Lqsc5P2OH3ePuo">头像图片全班同学都能看到（存云端），没上传过的同学仍是原来的颜色方块+首字母</li>
+          <li data-page-node-id="Niz7vaNYpiyeQvoidpBlDC">支持恢复默认头像，回到颜色方块</li>
+        </ul>
+      </div>
+
+      <div class="log-item" data-page-node-id="GaGb8hHeN15PWMAGtCFUeB">
+        <div class="log-head" data-page-node-id="1ePUf5LlhXTZJCnDJkX1pS">
+          <span class="log-version" data-page-node-id="ENXebw9Xq7hNLCtrU3ZsvT">8.30.1u 聊天背景</span>
+          <span class="log-date" data-page-node-id="YVcFERFmt4e6nJeYriQa3z">2026-08-30</span>
+        </div>
+        <ul data-page-node-id="Rn2Da5PQiT32VZZ8ymsZ6O">
+          <li data-page-node-id="MTLnHT09WR1sByWQ4p2EPT">新增：聊天页顶部「背景」按钮，可以自定义聊天窗口的背景</li>
+          <li data-page-node-id="3Y5x3iT3v3n9cMKqzRvAUs">内置 6 种预设主题（青草绿、天空蓝、晚霞粉、奶油黄、夜间黑等），点击即换</li>
+          <li data-page-node-id="wD3dNpgerBXb8ocNh7k4g8">支持粘贴图片链接或选择本地图片当背景（图片只存在你自己电脑里，不会上传）</li>
+          <li data-page-node-id="QvpqlhKwACowIw2CxXdQs5">新增气泡透明度调节，背景是图片时把气泡调透明更好看</li>
+          <li data-page-node-id="k5urp8yzbgeEc5KAe4J7BS">美化：消息气泡改用不对称圆角和轻阴影，输入框聚焦有绿色光环，选中的聊天有绿色指示条</li>
+        </ul>
+      </div>
+
+      <div class="log-item" data-page-node-id="3poBTtw1oquRJNu8E8l7vK">
+        <div class="log-head" data-page-node-id="y27hHUL9SKSTEb43bHbDil">
+          <span class="log-version" data-page-node-id="Z2dJH2mW7OXQvk9AeHKZYK">8.29.2u 链接可点击</span>
+          <span class="log-date" data-page-node-id="X8R3pt4l2Vpq8lHoWmleBb">2026-08-29</span>
+        </div>
+        <ul data-page-node-id="ywuMyqJlAB753yCDNhGRli">
+          <li data-page-node-id="i5PTX2NgQ2ca9yP4kCahW2">新增：消息里的网址（http:// 或 https:// 开头）自动变成可点击的链接，点击后在新标签页打开</li>
+          <li data-page-node-id="5OpSFFbl0LywKtLNZIoDIx">网址末尾挨着的句号、逗号等标点不会算进链接里</li>
+          <li data-page-node-id="rDEUeKGquw4HFyOMNVd9CS">链接显示为蓝色带下划线，和聊天软件的风格一致</li>
+        </ul>
+      </div>
+
+      <div class="log-item" data-page-node-id="VYiL7ZcLPEXv0afFCLmSXp">
+        <div class="log-head" data-page-node-id="Z11bGZFrvJDOcUhORoylIu">
+          <span class="log-version" data-page-node-id="nH4MO2FaId1sZbrYd6blqo">8.29.1f @语法简化</span>
+          <span class="log-date" data-page-node-id="TKqIHXrrdB5miM42Ckeiks">2026-08-29</span>
+        </div>
+        <ul data-page-node-id="msxPlNTG3jxuGxFmR1HDHR">
+          <li data-page-node-id="jGJC9DEQqz9cqMhFVCpnN1">简化：关联别人从 <b data-page-node-id="xGzcSiGr47ot2prb5b1MpO">@+用户名</b> 简化为 <b data-page-node-id="seUTtGS11nLGwQeZGVF29B">@用户名</b>（少打一个 +）</li>
+          <li data-page-node-id="COiE0NNg5Q9DTcg81WQZBh">简化：加粗文字从 <b data-page-node-id="JWO3uFyVVnUWWafv8qCvJ8">@+文字</b> 简化为 <b data-page-node-id="P7OZDBAggp7KCbPIj0pAwA">@文字</b></li>
+          <li data-page-node-id="ZrbiTME5DLXZdGC61l2iLw">变更：想打出字面的 @ 符号，从 <b data-page-node-id="I7mG8KYXheThGQoueBYTfx">@=</b> 改为 <b data-page-node-id="LCJEQ3UYT4xcXdlU3dm0r9">@@</b></li>
+          <li data-page-node-id="6JtG0gpld3pJVnFRVn6dMt">旧消息里写的 @+用户名 仍会按原文显示，但不再触发关联红点（需重新用新语法 @）</li>
+        </ul>
+      </div>
+
+      <div class="log-item" data-page-node-id="VwusLIIBQ0XGEzuTEEVJf7">
+        <div class="log-head" data-page-node-id="CBW4rMVXef7HUYfaZZZtME">
+          <span class="log-version" data-page-node-id="pd91jrHxOZUd5xxyUA6xXc">8.28.1u 在线状态</span>
+          <span class="log-date" data-page-node-id="d4MajYWlamKQ8MXATNj7zC">2026-08-28</span>
+        </div>
+        <ul data-page-node-id="VBZAhza9NrU2MsJRl6S3Ct">
+          <li data-page-node-id="3env2wO5jy1dUiU2t1potl">新增：<b data-page-node-id="DRDjdsUT1FUWo7NMIgDZcC">在线状态</b>，私聊头像右下角小绿点表示对方在线，灰色表示离线</li>
+          <li data-page-node-id="mCvFcOLaGviVJ6vyP75ch3">新增：私聊标题旁显示"在线/离线"文字</li>
+          <li data-page-node-id="VLJLbusySpLryMIzRLJb1k">新增：成员管理表格新增"在线"列</li>
+          <li data-page-node-id="fFpG8X5qSHBAm177u8ZkBy">切到别的标签页会停止心跳，约 35 秒后别人看到自己变离线</li>
+          <li data-page-node-id="Z0P4gc91O6XEJwjIR1B6jQ">需在 Supabase 执行升级 SQL（见《Supabase接入指南.md》v2.7 段），没执行的话所有人显示离线但不报错</li>
+        </ul>
+      </div>
+
+      <div class="log-item" data-page-node-id="PG6x0kkft6i2zzPxckEj75">
+        <div class="log-head" data-page-node-id="pStLfxyBoHXa9Wukl1Mncs">
+          <span class="log-version" data-page-node-id="3po4ZoIVf7aY8wvgjT4FBt">8.27.1f 性能优化</span>
+          <span class="log-date" data-page-node-id="6jvR702uSKC5y67yWsCu5C">2026-08-27</span>
+        </div>
+        <ul data-page-node-id="EKA6x9N0B2sNyZRQuvINyf">
+          <li data-page-node-id="KvNgf740AqQsLq9xiTKkd9">优化：聊天页面渲染速度大幅提升（消息查身份、@关联都改成索引查找）</li>
+          <li data-page-node-id="fVO2ukczJmLBxhWGTqL2H1">优化：会话列表没有新内容时不再重复刷新，翻看历史更稳定</li>
+          <li data-page-node-id="GJgW36LyhhJLxippnbAKPh">优化：消息清理、注册等云端请求次数减少</li>
+          <li data-page-node-id="3JLK7g06R7DhpOqDrpeTAv">界面和操作方式完全不变，只是更快了</li>
+        </ul>
+      </div>
+
+      <div class="log-item" data-page-node-id="vK9gBQTEFxrYGbuN5oRsGy">
+        <div class="log-head" data-page-node-id="S7IFGGUVi8biSd568sZ2tP">
+          <span class="log-version" data-page-node-id="zWbo67NmCGXdlJBDp5wRQu">8.26.2u 撤回功能</span>
+          <span class="log-date" data-page-node-id="N00gyqDQ42pC1T8Z1Bs7Ib">2026-08-26</span>
+        </div>
+        <ul data-page-node-id="DR2puOe7DoWt9NymYs1rgv">
+          <li data-page-node-id="h6CJn1oWoEy7N4wisEzlbY">新增：<b data-page-node-id="V25bJgXGZppuvkODo9d9wN">消息撤回</b>，悬停自己发的消息点「撤回」，所有人会看到撤回提示</li>
+          <li data-page-node-id="bgIbtbAwyOb8PnSGq4YPiP">新增：<b data-page-node-id="KbH2EbrXMZKDwzMjW3V9zB">文件撤回</b>，文件互传里上传者可随时撤回自己传的文件</li>
+          <li data-page-node-id="okHANw8U88fkKswXMHBclx">管理员仍可删除任何人的消息（删除和撤回是两回事）</li>
+        </ul>
+      </div>
+
+      <div class="log-item" data-page-node-id="KLlay5af5GHdJGo5qrsR8N">
+        <div class="log-head" data-page-node-id="RtPOxpvoiBAvybx8ZOAc4E">
+          <span class="log-version" data-page-node-id="k0htWjhEOl3tjRwdlTZ5ZS">8.26.1u 文件互传</span>
+          <span class="log-date" data-page-node-id="xcnwqB19y5PFlscxwFBaDP">2026-08-26</span>
+        </div>
+        <ul data-page-node-id="2U16nIalukIHKsoCuEgjr4">
+          <li data-page-node-id="07wubfaNfW7T5h0NJWWyJn">新增：<b data-page-node-id="k66kqXb8HAwBwwHA2R4OFX">文件互传</b>功能，5 个通道，每个可放不超过 20MB 的文件</li>
+          <li data-page-node-id="FaPAKCk5moL1ncCLryn9of">上传时设密码，对方输入密码即可下载，下载后通道自动清空</li>
+          <li data-page-node-id="aVk2SBHcQ7tFG9wPID0C4c">文件超过 3 天无人领取自动清除</li>
+          <li data-page-node-id="CfmdKccovMFNuH6HLGrr7p">管理员可随时手动清空任意通道</li>
+        </ul>
+      </div>
+
+      <div class="log-item" data-page-node-id="0oxZ9VSPi0wUfDH8pLQzMv">
+        <div class="log-head" data-page-node-id="v2GFZRAlxkYox5C2qKYcJb">
+          <span class="log-version" data-page-node-id="peTotvgDFctc9Fk2Rc0oej">8.25.1f 防刷屏更新</span>
+          <span class="log-date" data-page-node-id="U11Yn3HyyEt4J6xP9dWXsQ">2026-08-25</span>
+        </div>
+        <ul data-page-node-id="ay2TmDivMbxhPhd7DB670a">
+          <li data-page-node-id="01FHEuObQhQijiOGIVXseh"><b data-page-node-id="BkUoUHnFOIxK2u1pJk1JJ0">紧急修复</b>：有人恶意刷屏崩服，已清除全部聊天记录</li>
+          <li data-page-node-id="bijllhEqzDHC0DLX8laOly">新增：管理员可<b data-page-node-id="5CpNZ2oViwG14E071YTwZF">一键清空全部消息</b>（成员管理页，需输入确认）</li>
+          <li data-page-node-id="zvcVv60XrAjkbacFNbAjNZ">调整：<b data-page-node-id="jYEy9iExLPIaddIoaSxmDI">每条消息限制 50 字</b>，超过无法发送</li>
+          <li data-page-node-id="lo79ugcl33FOhF5thypdEG">调整：总群最多 200 条消息，私聊最多 50 条，更早的自动清理</li>
+          <li data-page-node-id="iwl4KoDFJxgFdpAuP0QopE">移除：永久密钥功能（防止被滥用）</li>
+          <li data-page-node-id="7k1fW26KVIOGySvfushxyM">移除：代码发送模式（@code）</li>
+        </ul>
+      </div>
+
+      <div class="log-item" data-page-node-id="5BUAZQ2qO99HElHdii9kTM">
+        <div class="log-head" data-page-node-id="3ktPwvrEI6Gia1OmNvmwyT">
+          <span class="log-version" data-page-node-id="yeJXCHFFQZKknxrgLh7ncS">8.24.1f 漏洞修复</span>
+          <span class="log-date" data-page-node-id="U2QrrHZcQroMXlf2UH4nzX">2026-08-24</span>
+        </div>
+        <ul data-page-node-id="KzZ3Nq3SDrHxXzjkMgBVPS">
+          <li data-page-node-id="HDrJSqhm6nZa1HRHSKGBVG"><b data-page-node-id="RlIzavVf1PcNi5jQuCjWNf">修复</b>：翻看历史消息时，每 10 秒轮询刷新会把滚动位置强制拉回最底部，打断阅读</li>
+          <li data-page-node-id="F4U4gc1XtutzcgtvhVHH8K">现在只有你在底部附近时才自动滚动；往上翻看时位置保持不动</li>
+          <li data-page-node-id="NMPEMIOtKdiPApT2HnIGnf">发送 / 删除消息后仍然会自动滚到底部，保证看到最新内容</li>
+        </ul>
+      </div>
+
+      <div class="log-item" data-page-node-id="weYIjhOSfvOnq7DrKPndEQ">
+        <div class="log-head" data-page-node-id="c2VFJyiWyDIbDq6K32Ofg7">
+          <span class="log-version" data-page-node-id="xlpnr4dZhjulNRjvDaGdNz">8.18.2u 语法更新</span>
+          <span class="log-date" data-page-node-id="Ogtf3HEynC1twrNUSzjy4r">2026-08-18</span>
+        </div>
+        <ul data-page-node-id="vAFOmBMdBRCKgdTmEclb8A">
+          <li data-page-node-id="nDDCwKeSkHgTgUO1jaeja0">新增：<b data-page-node-id="8iBT3Alla8NR1GBIvbOCZy">@ 语法</b>，四种用法——</li>
+          <li data-page-node-id="ivU8fkAnm7ijB4WDfppIwo"><b data-page-node-id="Bo4nyjfaF7bf1BWNjjHtAW">@code</b>：切换代码发送模式，保留换行和空格，适合发代码片段</li>
+          <li data-page-node-id="TBVYFjWud23pKCakBy8xK0"><b data-page-node-id="C5Sv3KGGwXts6LjNbu1fGk">@+用户名</b>：关联该用户，对方会看到对应群上出现红点提醒</li>
+          <li data-page-node-id="t2QxwFsTSWbHu65GYEdkU2"><b data-page-node-id="6ZXiqkV6CFlgGNdwScDRt9">@+文字</b>：把文字加粗显示（@后面不是已有用户名时生效）</li>
+          <li data-page-node-id="gCWyxNtGDDgkYQgB4t1yTU"><b data-page-node-id="C5UxAyJ055CbL4sTcDDitj">@=</b>：输出字面的 @ 符号（比如发邮箱地址时用）</li>
+        </ul>
+      </div>
+
+      <div class="log-item" data-page-node-id="Abi2RDQH6DRpNbhF5DYvJW">
+        <div class="log-head" data-page-node-id="UUYT3aslMEv6CSC10a9Hmy">
+          <span class="log-version" data-page-node-id="t9atdgquQJixlZc8uXBEjF">8.18.1u 用户更新，大版本</span>
+          <span class="log-date" data-page-node-id="SND3CJBchNRmtDaRICUNTH">2026-08-18</span>
+        </div>
+        <ul data-page-node-id="jxJYPiLgOhhjmls4wjrCp5">
+          <li data-page-node-id="h7NYLWf29J9aSoC0VGi1Jz">新增：<b data-page-node-id="w0wf78aAv1wQ3wxIqu8T1n">等级制度</b>，分四级——普通用户（蓝色方块）、开发者（红色）、管理员（橙色）、大管理（金色）</li>
+          <li data-page-node-id="aDYzUsHg7PSg7sRQ8bh8bz">大管理可以随意调整任何成员的身份</li>
+          <li data-page-node-id="oIK9eL7u2154SwPuAIcKY9">管理员权限（禁言/封禁/删消息/广播）不变，普通用户和开发者无管理权限</li>
+          <li data-page-node-id="9KKeePaO3O42PoFoX4n512">原来的管理员账号自动升级为大管理</li>
+        </ul>
+      </div>
+
+      <div class="log-item" data-page-node-id="ou42xvo7gImsb7b7JlhBYd">
+        <div class="log-head" data-page-node-id="ANBrgHhV0qPM0WcAyUMqpO">
+          <span class="log-version" data-page-node-id="1wdFckn1kwWAlAbWraJdNs">8.16.1u 文明更新</span>
+          <span class="log-date" data-page-node-id="jIxYyQ14zbdDpWAkFNL3Qk">2026-08-16</span>
+        </div>
+        <ul data-page-node-id="VdIplCqnqsIa0Zn6tw75hU">
+          <li data-page-node-id="uVj36jp9LlH9QGQFUJbleT">新增：<b data-page-node-id="YAOp4fXJCo2jk0R3bJAwGV">违禁词过滤</b>，消息含脏话等违禁词的，会被自动替换成一句随机的战场古诗</li>
+          <li data-page-node-id="6jZFleDuYXD58NVuZXvO25">管理员发布的广播同样受违禁词过滤约束</li>
+        </ul>
+      </div>
+
+      <div class="log-item" data-page-node-id="VdszQr05OcshRXip6hx7ka">
+        <div class="log-head" data-page-node-id="dPZaKmhxZWPBdCoHTDWHDu">
+          <span class="log-version" data-page-node-id="MKIbGcfyzOzQPOGXUDUdw2">8.15.2u 安全更新</span>
+          <span class="log-date" data-page-node-id="iT7iWVXVUEQ4dWkspnEIUC">2026-08-15</span>
+        </div>
+        <ul data-page-node-id="LyA96NvKQvp8m4i4WEmo8c">
+          <li data-page-node-id="GHDQuZgaiZU9aoRMM20UQw">新增：管理员可<b data-page-node-id="BXgmO1wd4tyFlhnGzduIeq">永久删除用户</b>及其全部聊天记录（需二次确认，不可恢复）</li>
+          <li data-page-node-id="liIm1NUPiiBDgbAdrROCaT">新增：<b data-page-node-id="VSo1vEoQ17V10IPS6QDVyE">永久密钥</b>，忘记管理员密钥也能登录（需提前在成员管理页设置）</li>
+          <li data-page-node-id="VHAaqATqfj5UySjJxZy258">新增：<b data-page-node-id="2muvLQGKOQiBRG7oIIFlth">论坛规则</b>，禁止批量注册账号、禁止刷屏</li>
+          <li data-page-node-id="eFAdohIhcH6Q5R14EvqPE8">新增：<b data-page-node-id="aJ064Iq9SBgrl8uz4bE1Tj">消息数量限制</b>，每个聊天最多保留最近 100 条，更早的自动清理</li>
+        </ul>
+      </div>
+
+      <div class="log-item" data-page-node-id="vs5ctG0iPBKnbnwFOXQl4h">
+        <div class="log-head" data-page-node-id="SCwcoSbxBkZEVn2Annf4H4">
+          <span class="log-version" data-page-node-id="vDfZj6A4I7wgWgvlWgx52Z">8.15.1f 设备互联</span>
+          <span class="log-date" data-page-node-id="g2CZ2GbFN7tG5h7aAIJBzL">2026-08-15</span>
+        </div>
+        <ul data-page-node-id="7iCPwVirmxAQHu1zERhix4">
+          <li data-page-node-id="0ZG1ARm8nKIAJpCh1a8Bg0">数据搬上云端（Supabase），手机、电脑、不同浏览器看到同一份消息</li>
+          <li data-page-node-id="XPZqHdqik451opIEMm7LS1">新消息约 10 秒自动同步</li>
+        </ul>
+      </div>
+
+      <div class="log-item" data-page-node-id="aKRN7947kdfUg315opR2cp">
+        <div class="log-head" data-page-node-id="aiYCUfHweW2C2GHBsQ2Z90">
+          <span class="log-version" data-page-node-id="WwQHDnrBieqZAQCm8s2UrY">8.14.2u 修复漏洞</span>
+          <span class="log-date" data-page-node-id="IWR1STucjSvaLbrux8nMus">2026-08-14</span>
+        </div>
+        <ul data-page-node-id="A2L1ZTWHBiQNx0o9qP5g26">
+          <li data-page-node-id="D2Bxt3mRri2DPn368WBMYQ">修复消息列表闪烁问题</li>
+          <li data-page-node-id="2KCPsmtPvtckZ2SJHlz1Qc">兼容 Win7 系统</li>
+          <li data-page-node-id="qSgNPFb9jQSJvFkaFoKk7s">新增使用指南、管理员修改密钥功能</li>
+        </ul>
+      </div>
+
+      <div class="log-item" data-page-node-id="Kk6sYYfAzyIFl51HSs675B">
+        <div class="log-head" data-page-node-id="R8CKuYLHvrlzBxVVSqPhYe">
+          <span class="log-version" data-page-node-id="2H41YqEz9SBRoGJ5ddGtC4">8.14.1u 论坛创造</span>
+          <span class="log-date" data-page-node-id="SBrCTxght7i6HUfoHK0U8D">2026-08-14</span>
+        </div>
+        <ul data-page-node-id="S2gGFSVtbmej65ECpReJaz">
+          <li data-page-node-id="cyVMrZSgpo1Jqyijndib3G">鹦鹉论坛第一个版本：登录注册、群聊私聊、管理员封禁和禁言</li>
+        </ul>
+      </div>
+
+      <div class="modal-actions" data-page-node-id="h1vMWgvgv3b2bvMvmxoBnI">
+        <button class="btn btn-primary" id="changelogClose" data-page-node-id="9urbsMRILlklLULP6tJicg">知道了</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 疑难解答弹窗 -->
+  <div class="modal-overlay" id="faqModal">
+    <div class="modal modal-guide">
+      <h2 class="modal-title">疑难解答</h2>
+      <div class="agree-content">
+        <p class="agree-placeholder">
+          Q&A:<br>
+        问：我注册完账号之后，为什么无法登录？<br>
+        答：注册完账号后，需要等大管理审批才能生效。<br><br>
+        问：鹦鹉论坛现在为什么无法打开系统通知？<br>
+        答：因为现在鹦鹉论坛使用HTTP协议，如果想要打开，可以试试副站。<br><br>
+        问：鹦鹉论坛为什么那么快？<br>
+        答：因为鹦鹉论坛搭载了阿里云服务器，服务器位于杭州。<br><br>
+        问：为什么我的图片传不上去？<br>
+        答：鹦鹉论坛对图片大小有限制，可以转换陈jpg在试图上传。<br><br>
+        问：如何成为管理员？<br>
+        答：多提出好的意见，关注论坛，表现优秀就可以成为管理员。<br>
+        </p>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-primary" id="faqClose">知道了</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 下载客户端弹窗 -->
+  <div class="modal-overlay" id="downloadClientModal">
+    <div class="modal modal-guide">
+      <h2 class="modal-title">下载电脑客户端</h2>
+      <div class="download-client-body">
+        <p class="download-client-tip">把鹦鹉论坛装到电脑上，双击图标就能聊天，不用开浏览器。</p>
+        <div class="download-option">
+          <div class="download-option-info">
+            <div class="download-option-name">安装版（推荐）</div>
+            <div class="download-option-desc">自动安装，生成桌面图标和开始菜单，卸载面板里可卸载</div>
+          </div>
+          <a class="btn btn-primary download-btn" href="parakeet-setup.exe" download>下载安装版</a>
+        </div>
+        <div class="download-option">
+          <div class="download-option-info">
+            <div class="download-option-name">绿色便携版</div>
+            <div class="download-option-desc">免安装，下载后双击即可运行，可放 U 盘带走</div>
+          </div>
+          <a class="btn btn-outline download-btn" href="parakeet-portable.exe" download>下载绿色版</a>
+        </div>
+        <p class="download-client-warn">
+          提示：这是班级自制的软件，没有花钱买数字签名，360 等杀毒软件可能会弹「未知发布者 / 疑似病毒」的误报，点「信任 / 仍要运行」即可，不是病毒。
+        </p>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-outline" id="downloadClientClose">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 用户协议弹窗 -->
+  <div class="modal-overlay" id="termsModal">
+    <div class="modal modal-guide">
+      <h2 class="modal-title">用户协议</h2>
+      <div class="agree-content">
+        <div class="guide-section-title" data-page-node-id="gq5I30qesBQ98t9H1gYfjx">鹦鹉论坛 2.0欢迎你的到来！</div>
+        <p class="agree-placeholder">
+        1.鹦鹉论坛 2.0用于聊天，不允许传播非法消息。<br><br>
+        2.鹦鹉论坛 2.0的所有账号归付羿民所有，管理员有权在不进行通知的情况下删除如何账号。<br><br>
+        3.鹦鹉论坛 2.0账号注册实际为向付羿民租赁账号。<br><br>
+        4.鹦鹉论坛 2.0的文件互传由于传递文件，不可以用作云盘或者传递涉黄、涉证文件。<br><br>
+        5.鹦鹉论坛 2.0不允许炸服、注册过多账号。<br><br>
+        6.鹦鹉论坛 2.0的金币仅供论坛内部使用，无法与真实货币流通。<br><br>
+        </p>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-primary" id="termsClose">知道了</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 隐私条款弹窗 -->
+  <div class="modal-overlay" id="privacyModal">
+    <div class="modal modal-guide">
+      <h2 class="modal-title">隐私条款</h2>
+      <div class="agree-content">
+        <div class="guide-section-title" data-page-node-id="gq5I30qesBQ98t9H1gYfjx">鹦鹉论坛 2.0尊重你的隐私！</div>
+        <p class="agree-placeholder">
+        1.鹦鹉论坛 2.0不会将任何用户信息（包括用户名、密码、聊天记录等）提供给第三方。<br><br>
+        2.鹦鹉论坛 2.0不会盗取文件互传的文件。<br><br>
+        3.鹦鹉论坛 2.0无需实名认证，但不许用作非法用途。<br><br>
+        4.鹦鹉论坛 2.0管理员没有权利索要聊天记录或互传文件内容，但是在紧急情况有此权利。<br><br>
+        </p>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-primary" id="privacyClose">知道了</button>
+      </div>
+    </div>
+  </div>
+
+  <script defer src="js/config.js"></script>
+  <script defer src="js/common.js"></script>
+  <script defer src="js/cloud.js"></script>
+  <script defer src="js/login.js"></script>
+</body>
+</html>

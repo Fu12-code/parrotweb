@@ -1,0 +1,19 @@
+# ===== 敏感信息：绝对不能上传 =====
+.workbuddy/
+*.zip
+*.log
+
+# 真实密钥在 config.js 里，仓库只放 config.example.js 模板
+config.js
+/config.js
+/js/config.js
+config.local.js
+
+# ===== 根目录的旧副本（网页实际只用 js/ 和 css/ 子目录）=====
+/*.js
+/*.css
+
+# ===== 系统文件 =====
+.DS_Store
+Thumbs.db
+desktop.ini
