@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-page-node-id="PD0Jao5borccMMU8pkU4E5">
+<head data-page-node-id="t7dp06l0lJHP9gjT5UlcHl">
+  <meta charset="UTF-8" data-page-node-id="vmCEKGBv0TfBql8N5UXE55">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" data-page-node-id="zylXv6sV4tdV9NMUgIASH3">
+  <title>成员管理 - 鹦鹉论坛 2.0</title>
+  <link rel="icon" href="favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="stylesheet" href="css/common.css" data-page-node-id="xo307y8G9XcHMjcZkKDGWO">
+  <link rel="stylesheet" href="css/admin.css" data-page-node-id="WiLN13vXtBvcR6YoPfSpFy">
+</head>
+<body data-page-node-id="kIKegKM2B5CGoIpd20yYQ5">
+
+  <div class="admin-app" data-page-node-id="U5tcKxbXeSMcvqtv7rYLIk">
+
+    <!-- ====== 顶部栏 ====== -->
+    <header class="admin-header" data-page-node-id="OHnuj303PZ2yEZXQduIneo">
+      <div class="header-left" data-page-node-id="lpfY2MWq8Lt5U7ntnkJYlE">
+        <h1 data-page-node-id="e8APoSx2xXXwOKnNd3j8CT">鹦鹉论坛 2.0 · 成员管理</h1>
+      </div>
+      <div class="header-right" data-page-node-id="QIAxhdLX2S0265cdrfHN0X">
+        <a href="chat.html" class="btn btn-outline" data-page-node-id="FZ37RPvQFKOQHrT5T7Vqmn">← 返回聊天</a>
+        <button class="btn btn-text" id="changeKeyBtn" data-page-node-id="iQDLVuDqRU3FiRCD0uHcLp">修改密钥</button>
+        <button class="btn btn-text" style="color:#fa5151;" id="clearMsgsBtn" data-page-node-id="qYA5c8t1cEe1muLA6JSe9g">清空全部消息</button>
+      </div>
+    </header>
+
+    <!-- ====== 统计栏 ====== -->
+    <div class="stats-bar" data-page-node-id="eR9lQOGaNe0N7xYOUUlL8f">
+      <div class="stat-card" data-page-node-id="LFLo5jsNLy8rB7nS6aD0ck">
+        <div class="stat-num" id="statTotal" data-page-node-id="Jvtr4HkWXEQBkvvGPazN9u">0</div>
+        <div class="stat-label" data-page-node-id="zmgvwK3oHWa3VZjQnfnDfJ">总用户</div>
+      </div>
+      <div class="stat-card" data-page-node-id="0Yh0tFBCHI9ZsOkNCzB1su">
+        <div class="stat-num" id="statBanned" data-page-node-id="BpwDZFpQyspDDe0UL6Vyb2">0</div>
+        <div class="stat-label" data-page-node-id="mHmvkTSfrTnqENYkyY61LY">已封禁</div>
+      </div>
+      <div class="stat-card" data-page-node-id="VPrm36hzecbta58DePyfpq">
+        <div class="stat-num" id="statMuted" data-page-node-id="Cg3PCFJel6vzN3zgGPpkZg">0</div>
+        <div class="stat-label" data-page-node-id="fMjnEAJyz6cpEEGnKJ0xrn">禁言中</div>
+      </div>
+    </div>
+
+    <!-- ====== 内存占用 ====== -->
+    <div class="memory-card" data-page-node-id="lafNJb9kIBumDAxW8Q99OI">
+      <div class="memory-chart-wrap" data-page-node-id="VBy7SGrDIY8gFc2uHZTIHI">
+        <svg class="memory-chart" id="memoryChart" viewBox="0 0 120 120" role="img" aria-label="内存占用饼图" data-page-node-id="fhlKOGaRxQW9pB9I4hxJli"></svg>
+        <div class="memory-chart-center" data-page-node-id="kulrEHFyJF8hTZMY3AucMU">
+          <div class="memory-percent" id="memoryPercent" data-page-node-id="QYGFMyRqvIw7qDENEI5gNC">--</div>
+          <div class="memory-percent-label" data-page-node-id="IPUQ3rpOHppGoPNfB589jA">已用</div>
+        </div>
+      </div>
+      <div class="memory-info" data-page-node-id="VopIZc2m11huw0KrcAwiat">
+        <h3 class="memory-title" data-page-node-id="klfHXl0RrLPK8EHeAePfp9">页面内存占用</h3>
+        <div class="memory-rows" data-page-node-id="pntGy4cCo4hMaEro2gIeLW">
+          <div class="memory-row" data-page-node-id="yavdcJjLns2Ox4VhkEXUoc">
+            <span class="memory-dot" style="background:#fa5151;" data-page-node-id="sG0OzavBZrRmOjX1s8ocU8"></span>
+            <span data-page-node-id="Qi5MjddbvKjbAFJUI1AOkQ">已用</span>
+            <span class="memory-val" id="memoryUsed" data-page-node-id="Ev2fCIX25Fj8xabNVMrMAw">--</span>
+          </div>
+          <div class="memory-row" data-page-node-id="wb2TPte02omK5GhEBX4Rnw">
+            <span class="memory-dot" style="background:#e8e8e8;" data-page-node-id="eEDttPRiBf8FXXoHvEmiUO"></span>
+            <span data-page-node-id="ekxzsnrQWXkCXZs2xUgAf7">空闲</span>
+            <span class="memory-val" id="memoryFree" data-page-node-id="3nzjLaQYvUf6crUcHi69md">--</span>
+          </div>
+          <div class="memory-row" data-page-node-id="CSnS59QJk9mSqQYaY6SGtt">
+            <span class="memory-dot" style="background:#07c160;" data-page-node-id="7QxpVny1QuyC3F1yueN3cu"></span>
+            <span data-page-node-id="YQHFHvwegJ1LIFU2GUatBy">总容量</span>
+            <span class="memory-val" id="memoryTotal" data-page-node-id="aADiVe8DzzEGFFNBfkcXqH">--</span>
+          </div>
+        </div>
+        <div class="memory-hint" id="memoryHint" data-page-node-id="GPoEcm2VuT4ZEBfAlYWPyq">当前浏览器内存情况</div>
+      </div>
+    </div>
+
+    <!-- ====== 用户表格 ====== -->
+    <div class="table-wrap" data-page-node-id="gI3WbnKWScUibEV8be4f1Y">
+      <table class="user-table" data-page-node-id="hvbg7UyPmspBl6s88rNOJb">
+        <thead data-page-node-id="xqXFWgmTkit3nLnCxnGnnd">
+          <tr data-page-node-id="36S6FD3lXnDIriYsG5Ztj4">
+            <th data-page-node-id="iATuxeuBYJcZamAf1PZ4c1">用户</th>
+            <th data-page-node-id="fQ10Kyoodfk6xwJJGFYCMY">身份</th>
+            <th data-page-node-id="oqV8MOXoGosSNfiZN2zJJ5">注册时间</th>
+            <th data-page-node-id="nL2zHli2Oxr4htWVAWJB6b">状态</th>
+            <th data-page-node-id="NVUeMiWxAGLvvAeBCdICZN">在线</th>
+            <th data-page-node-id="hpGu0MSlJv19qGWMtUoO0G">禁言</th>
+            <th data-page-node-id="qwZwpGIMEy507sY15hvome">操作</th>
+          </tr>
+        </thead>
+        <tbody id="userTableBody" data-page-node-id="akBOe3PWRzLuBVrUiYPg9K">
+          <!-- JS 动态渲染 -->
+        </tbody>
+      </table>
+    </div>
+
+    <!-- ====== 注册审批（原工单位置） ====== -->
+    <div class="ticket-admin-wrap" data-page-node-id="Fsswd4bsz7SFMWnEoLNrlT">
+      <div class="ticket-admin-head" data-page-node-id="OqtDZJaqBSG2kKCawXJspc">
+        <h2 data-page-node-id="SD4qtXBwEgH19VFqiET0d7">注册申请审批</h2>
+        <span class="ticket-admin-hint" data-page-node-id="Fl3aB9XjBQQvrKSw1UExdG">批准后新账号 +20 金币</span>
+      </div>
+      <div class="ticket-admin-list" id="ticketAdminList" data-page-node-id="YywYN8H4HEuC94O4mUn0wa">
+        <!-- JS 动态渲染 -->
+      </div>
+    </div>
+
+    <!-- ====== 自定义框管理（重做） ====== -->
+    <div class="ticket-admin-wrap">
+      <div class="ticket-admin-head">
+        <h2>自定义框管理</h2>
+        <span class="ticket-admin-hint">上架后出现在商店，同学可用金币购买佩戴</span>
+      </div>
+      <div class="custom-frame-form">
+        <div class="cf-row">
+          <select class="input" id="cfType" style="width:110px;">
+            <option value="avatar">头像框</option>
+            <option value="bubble">消息框</option>
+          </select>
+          <input type="text" class="input" id="cfName" placeholder="框名字（最多 12 字）" maxlength="12" style="flex:1;min-width:140px;">
+          <select class="input" id="cfStyle" style="width:120px;">
+            <option value="solid">单色</option>
+            <option value="rainbow">彩虹多色</option>
+            <option value="xiuxian">修仙光效</option>
+          </select>
+        </div>
+        <div class="cf-row" id="cfColorRow">
+          <span class="cf-label">主色</span>
+          <input type="color" class="input" id="cfColor" value="#ff6699" style="width:52px;padding:2px;cursor:pointer;">
+        </div>
+        <div class="cf-row" id="cfColorsRow" style="display:none;">
+          <span class="cf-label">颜色循环</span>
+          <div class="cf-colors" id="cfColorsBox"></div>
+          <button type="button" class="btn btn-outline btn-sm" id="cfAddColor">+ 颜色</button>
+          <span class="cf-hint" id="cfColorsHint">2~6 个</span>
+        </div>
+        <div class="cf-row">
+          <span class="cf-label">预览</span>
+          <div class="cf-preview" id="cfPreview"></div>
+        </div>
+        <div class="cf-row">
+          <button class="btn btn-primary" id="cfAddBtn">上架</button>
+        </div>
+      </div>
+      <div class="ticket-admin-list" id="customFrameList" style="margin-top:14px;">
+        <!-- JS 动态渲染 -->
+      </div>
+    </div>
+
+  </div>
+
+  <!-- 禁言设置弹窗 -->
+  <div class="modal-overlay" id="muteModal" data-page-node-id="LQt6jJWCAqix5lZguYKl9c">
+    <div class="modal" data-page-node-id="KSi6dULaTaCa2ovLY7pYgv">
+      <h2 class="modal-title" data-page-node-id="N1dBrQZTlCiJEt8hoGVoQD">设置禁言</h2>
+      <p class="modal-desc" id="muteUserDesc" data-page-node-id="qKFftSxFhwfxwQyc7mCjim">设置用户禁言时长</p>
+      <div class="mute-presets" data-page-node-id="e5JqpmqYjcrzvZGpoLjo3l">
+        <button class="btn btn-outline mute-preset" data-minutes="5" data-page-node-id="y0dBLqGuDVEiZbVYBozsSv">5 分钟</button>
+        <button class="btn btn-outline mute-preset" data-minutes="30" data-page-node-id="D7dcjq0LuEHHYJ0d2K8zvN">30 分钟</button>
+        <button class="btn btn-outline mute-preset" data-minutes="60" data-page-node-id="vTOEV9SntJoJywvhoO4Q1v">1 小时</button>
+        <button class="btn btn-outline mute-preset" data-minutes="1440" data-page-node-id="SA3jh7HOIc01me4zn6oNm3">24 小时</button>
+      </div>
+      <div class="form-item" style="margin: 16px 0;" data-page-node-id="GZtVRZtN4K6uEVyXwNtdh7">
+        <label data-page-node-id="1I5WOJZGcm8VLQ7KaXZi7s">自定义（分钟）</label>
+        <input type="number" class="input" id="muteMinutes" placeholder="输入分钟数" min="1" style="text-align: center;" data-page-node-id="0y8cgIBCLtVYbRVidYF10E">
+      </div>
+      <div class="modal-actions" data-page-node-id="V3YhrDBE3BAi7mB3IfTzM7">
+        <button class="btn btn-outline" id="muteCancel" data-page-node-id="nkfoH098zzpWJa9FXZmKXC">取消</button>
+        <button class="btn btn-primary" id="muteConfirm" data-page-node-id="CDbXzPUyRjsfAaPEVpmx5M">确认禁言</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 修改管理员密钥弹窗 -->
+  <div class="modal-overlay" id="keyModal" data-page-node-id="euENmWISHgrfxcD9tVRE3c">
+    <div class="modal" data-page-node-id="yz8b1wpa1ZWly1qEsG3ZHW">
+      <h2 class="modal-title" data-page-node-id="y0UuGuXt6vwZde0ULdYjk3">修改管理员密钥</h2>
+      <p class="modal-desc" data-page-node-id="TH9p8wIapDIVXe2vYWCDT0">修改后需用新密钥登录，请妥善保管</p>
+      <div class="form-item" data-page-node-id="5rBsZ5KqqPG69HK3ay6BjX">
+        <label data-page-node-id="itWGfg2NqyXChtGUqdF0yh">当前密钥</label>
+        <input type="password" class="input" id="oldKey" placeholder="输入当前密钥" autocomplete="off" data-page-node-id="A6WnDAOfBaEla2AhTPdze9">
+      </div>
+      <div class="form-item" data-page-node-id="ldw3j7eLvHDQFbgwzr0NbV">
+        <label data-page-node-id="zu49vQJqUiqqGZ8HB5khNx">新密钥</label>
+        <input type="password" class="input" id="newKey" placeholder="至少 6 个字符" autocomplete="off" data-page-node-id="MXusQ2DqqFgG8hfT0d8eKd">
+      </div>
+      <div class="form-item" data-page-node-id="jbtt6pwMT4jQeofU0VtAhK">
+        <label data-page-node-id="3CW5CUZUAEm7BvdCROv3Rg">确认新密钥</label>
+        <input type="password" class="input" id="newKey2" placeholder="再输一次新密钥" autocomplete="off" data-page-node-id="eBxjsUNwI9ELl1UJ5n1KFV">
+      </div>
+      <div class="modal-actions" data-page-node-id="zlDancd3RHQx1FeNrvano7">
+        <button class="btn btn-outline" id="keyCancel" data-page-node-id="CHXMUU5gAIRTWAtXxTKati">取消</button>
+        <button class="btn btn-primary" id="keyConfirm" data-page-node-id="UmQDU7SFgJWfH0i4eXn9YJ">确认修改</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 清空全部消息弹窗（紧急操作） -->
+  <div class="modal-overlay" id="clearMsgsModal" data-page-node-id="D27bqpyJ6UU02pXXBYymc0">
+    <div class="modal" data-page-node-id="C0qadnh8oFhYbELTdsvN0N">
+      <h2 class="modal-title" style="color:#fa5151;" data-page-node-id="7a4nu6WtFi6ZhYQ5Bc7S6h">清空全部聊天记录</h2>
+      <p class="modal-desc" style="text-align:left;" data-page-node-id="dkjZhFYwGtjAFdwQthgGCC">
+        这会删除<b data-page-node-id="hDFoq75LfN6qDeziQyOIIB">所有聊天</b>（总群和全部私聊）里的<b data-page-node-id="1DrUy5f25HdL7wvnXCVDT2">全部消息</b>。<br data-page-node-id="wRskzfhMnglBRxrzSVt9rk">
+        删除后无法恢复，所有人将看到空白的聊天列表。
+      </p>
+      <div class="form-item" data-page-node-id="wH8VPv9TaBfOB74PHO4k52">
+        <label data-page-node-id="SHljZEs2q6EgvnMyCpziIE">输入「确认清空」以继续</label>
+        <input type="text" class="input" id="clearMsgsConfirm" placeholder="输入 确认清空" autocomplete="off" data-page-node-id="8nUGwJh9Xs8CzlEJMmLyc0">
+      </div>
+      <div class="modal-actions" data-page-node-id="WmTeYgH29ZFnetgnwFTN41">
+        <button class="btn btn-outline" id="clearMsgsCancel" data-page-node-id="DezCCARyilyXSVKzXraeiN">取消</button>
+        <button class="btn btn-danger" id="clearMsgsGo" disabled data-page-node-id="lqyBbDwIKmlSGJfL30ByIJ">确认清空</button>
+      </div>
+    </div>
+  </div>
+
+  <script defer src="js/config.js"></script>
+  <script defer src="js/common.js"></script>
+  <script defer src="js/cloud.js"></script>
+  <script defer src="js/admin.js"></script>
+</body>
+</html>

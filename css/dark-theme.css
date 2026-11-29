@@ -1,0 +1,195 @@
+/* ============================================
+   dark-theme.css - 鹦鹉论坛暗色主题
+   用法：在「设置 → 自定义样式」里选择这个文件应用。
+   原理：覆盖 common.css 里 :root 定义的 CSS 变量 + 少量硬编码补丁。
+   ============================================ */
+
+/* ---------- 覆盖主题变量 ---------- */
+:root {
+  /* 主色保持微信绿，暗色下稍微提亮一点更醒目 */
+  --primary: #07c160;
+  --primary-dark: #05a34f;
+  --primary-light: #143d2a;        /* 浅绿底 → 暗绿底（选中态/高亮） */
+
+  /* 中性色：亮底 → 暗底 */
+  --bg: #111418;                    /* 页面背景 */
+  --bg-white: #1d2126;              /* 卡片/气泡背景（原白色） */
+  --bg-hover: #2a2f36;              /* 悬停背景 */
+  --border: #30363d;                /* 边框 */
+  --text-main: #e6e8eb;             /* 主文字（原深灰→浅灰白） */
+  --text-secondary: #9aa0a6;        /* 次要文字 */
+  --text-light: #6a7076;            /* 弱文字 */
+
+  /* 功能色 light 版：暗色下换成深底 */
+  --danger: #fa5151;
+  --danger-light: #3a2024;
+  --warning: #ff976a;
+  --info: #10aeff;
+
+  /* 阴影：暗色下阴影更重、更透明才看得清层次 */
+  --shadow-sm: 0 1px 4px rgba(0, 0, 0, 0.5);
+  --shadow-md: 0 2px 12px rgba(0, 0, 0, 0.6);
+  --shadow-lg: 0 4px 20px rgba(0, 0, 0, 0.7);
+}
+
+/* ---------- 基础 ---------- */
+html, body {
+  color: var(--text-main);
+  background: var(--bg);
+}
+
+/* 滚动条暗色 */
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-thumb { background: #3a4048; border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: #4a515a; }
+::-webkit-scrollbar-track { background: transparent; }
+
+/* 输入框背景已用 var(--bg-white)，但 textarea 等个别地方可能用了白底，统一兜底 */
+.input {
+  background: var(--bg-white);
+  color: var(--text-main);
+}
+
+/* ---------- 补丁：头像/状态点的白圈，暗色下改成深色描边 ---------- */
+.online-dot {
+  border: 1.5px solid #1d2126;   /* 原 #fff，改成卡片底色，贴合深色头像框 */
+}
+.avatar-frame-wrap {
+  border-color: transparent;
+}
+/* 头像外框白圈（在线绿点、头像描边等）统一用深色 */
+.avatar-frame-wrap > * {
+  border-color: #1d2126;
+}
+
+/* ---------- 补丁：聊天背景图（行内样式）在暗色下强制压掉 ----------
+   背景图/气泡透明度都是 JS 用行内样式设置的，必须 !important 才能盖过 */
+.chat-main,
+.users-page,
+.tickets-page,
+.tickets-list,
+.transfer-page,
+.profile-page {
+  background-image: none !important;
+  background: var(--bg) !important;
+}
+
+/* ---------- 补丁：头部/输入区（原 rgba(255,255,255,0.95) 半透明白 → 暗色卡片底） ---------- */
+.chat-main-header,
+.users-page-header,
+.tickets-page-header,
+.chat-input-area,
+.tickets-input-area,
+.transfer-page-header {
+  background: var(--bg-white) !important;
+}
+/* 会话列表侧栏（左侧 chat-list 容器，确保暗底） */
+.chat-list {
+  background: var(--bg-white);
+}
+/* 聊天项头像：半透明白底改深一点的透明蓝，白字保持 */
+.chat-item-avatar {
+  background-color: rgba(16, 174, 255, 0.18);
+}
+/* 群聊头像（绿渐变）暗色下保持，无需改 */
+
+/* ---------- 补丁：消息气泡 ----------
+   别人的气泡 → 深色底浅色字；自己的气泡 → 保持微信绿底白字。
+   自定义消息框的 --bubble-bg 是行内变量，必须 !important 覆盖 */
+.message .message-bubble {
+  background: var(--bg-white) !important;
+  color: var(--text-main) !important;
+  border-color: var(--border) !important;
+}
+.message.self .message-bubble {
+  background: var(--primary) !important;
+  color: #fff !important;
+}
+/* 悄悄话紫色气泡 → 暗紫 */
+.message-bubble.whisper {
+  background: #2a2237 !important;
+}
+/* 自定义消息框（custom-bubble）：保留用户佩戴的气泡皮肤，不被上面的 !important 盖掉。
+   暗色下淡色背景自动用主题变量，主色边框照常显示 */
+.message .message-bubble.custom-bubble {
+  background: var(--bubble-bg, var(--bg-white)) !important;
+  border-color: var(--bubble-border, var(--border)) !important;
+}
+
+/* ---------- 补丁：搜索框、商店气泡预览等残留硬编码 ---------- */
+.users-page-search {
+  background: var(--bg-white);
+  color: var(--text-main);
+}
+.shop-bubble-demo {
+  color: var(--text-main);
+}
+
+/* ---------- 补丁：输入框（textarea 等）半透明白/默认白底 → 暗底 ---------- */
+.chat-input-row textarea,
+.tickets-input-row textarea {
+  background: var(--bg-white) !important;
+  color: var(--text-main);
+}
+
+/* ---------- 补丁：股票管理输入框（默认白底） → 暗底 ---------- */
+.stock-admin-input {
+  background: var(--bg-white);
+  color: var(--text-main);
+}
+
+/* ---------- 补丁：游戏入口卡片（浅黄渐变硬编码） → 暗色渐变 ---------- */
+.game-entry-card {
+  background: linear-gradient(135deg, #2a241a, #332a17);
+  border-color: #4a3d1e;
+}
+.game-entry-title,
+.game-entry-desc {
+  color: var(--text-main);
+}
+
+/* ---------- 补丁：弹窗遮罩加深，突出内容 ---------- */
+.modal-overlay {
+  background: rgba(0, 0, 0, 0.6);
+}
+
+/* ---------- 补丁：麻雀输入法面板（白底硬编码） → 暗底 ---------- */
+.pk-ime {
+  background: var(--bg-white);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+.pk-ime-pre {
+  background: #262b31;
+  color: var(--text-main);
+}
+
+.pk-ime-c,
+.pk-ime-k,
+.pk-ime-sp {
+  background: #262b31;
+  border-color: #3a4148;
+  color: var(--text-main);
+}
+
+.pk-ime-c:hover,
+.pk-ime-k:active,
+.pk-ime-k:hover,
+.pk-ime-sp:hover {
+  background: var(--primary-light);
+  color: #7ee2a8;
+}
+
+.pk-ime-c em { color: #6b7280; }
+.pk-ime-none { color: #6b7280; }
+
+.pk-ime-phrase {
+  background: transparent;
+  border-color: #3a4148;
+  color: var(--text-secondary);
+}
+
+.pk-ime-phrase:hover {
+  background: var(--primary-light);
+  color: #7ee2a8;
+}

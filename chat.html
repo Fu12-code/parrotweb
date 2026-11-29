@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-page-node-id="GcTSnQ5Q3vuMbvWKKc2AX9">
+<head data-page-node-id="kYmWvdNRpqIwDaOsyrQVOO">
+  <meta charset="UTF-8" data-page-node-id="LoTNsqipoBRmQFwGo2spLc">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" data-page-node-id="TciYdqvn8zVUAKbvzWB6Ak">
+  <title>鹦鹉论坛 2.0</title>
+  <link rel="icon" href="favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="stylesheet" href="css/common.css" data-page-node-id="yIT9D6DVFd5xLmy2ceYOL2">
+  <link rel="stylesheet" href="css/chat.css" data-page-node-id="UBBF6sd4sx3nnNhxOfKHmL">
+</head>
+<body data-page-node-id="EdVEmLXWrgPveLnpSOMdDD">
+
+  <!-- 应用容器：左侧窄导航 + 右侧主区域 -->
+  <div class="chat-app" data-page-node-id="lzh7GWRTW3Q8PzKJVwS3tF">
+
+    <!-- ====== 左侧窄导航栏（仿 IM 软件布局） ====== -->
+    <aside class="nav-rail" data-page-node-id="HKGuHaYwJMFiD8ZD7h0K3E">
+
+      <!-- 顶部：自己头像 + 用户名 + 金币 -->
+      <div class="nav-rail-user" data-page-node-id="8drA5Tu13Xl6JSH2QujE1d">
+        <div class="user-avatar-wrap" id="myAvatarWrap" title="点击更换头像" data-page-node-id="oWZnwsG3YW3T2pqifu6La0">
+          <div class="user-avatar" id="myAvatar" data-page-node-id="HMkXmrXsI9jo0DJOteHiRm"></div>
+        </div>
+        <div class="nav-rail-info" data-page-node-id="lMgIAVB5sK5W4UojOA6w58">
+          <span class="nav-rail-name" id="myName" data-page-node-id="vrC5wouyLEK3RLs6uPEBpi">用户名</span>
+          <span class="nav-rail-coins" id="coinBadge" title="金币余额" data-page-node-id="CsFt3rOXNRhBkuCDMvrCPo">金币 0</span>
+          <button class="nav-rail-signin" id="navSignInBtn" title="每日签到 +2 金币" data-page-node-id="LwD2fa4UJJe1fuqMaxXpsZ">签到</button>
+        </div>
+      </div>
+
+      <!-- Tab 按钮：6 个垂直排列 -->
+      <nav class="nav-rail-tabs" id="navTabs" data-page-node-id="IWRjknpwyR6jNyy1ykhT7s">
+        <button class="nav-tab" data-tab="all" title="群聊" data-page-node-id="hzOgFkYYqOTouQcg1Nw3Qx">
+          <span class="nav-tab-icon" data-page-node-id="wq354dvbRlodnbHGaEooxR">群</span>
+          <span class="nav-tab-label" data-page-node-id="FbbLn5BP2gVCvcAtxDBCD0">群聊</span>
+          <span class="mention-dot hidden" id="mentionAllDot" title="有人 @你" data-page-node-id="pgJ3OJX17SOH6W7LOV7BS6"></span>
+        </button>
+        <button class="nav-tab" data-tab="users" title="用户" data-page-node-id="OkLcvhuRtjUDtPAh4Vldh4">
+          <span class="nav-tab-icon" data-page-node-id="eseBkh8QT3KF4vFEZGAonv">人</span>
+          <span class="nav-tab-label" data-page-node-id="QvaGsEciLneeX0u8rRwNdC">用户</span>
+        </button>
+        <button class="nav-tab" data-tab="tickets" title="工单" data-page-node-id="RfddDkRazGvtbin0H9cH4Z">
+          <span class="nav-tab-icon" data-page-node-id="u6ruXS9HQ0h4fgjrep2VWg">单</span>
+          <span class="nav-tab-label" data-page-node-id="xCCIOnP37pihbNKJem8mFD">工单</span>
+        </button>
+        <button class="nav-tab" data-tab="settings" title="设置" data-page-node-id="adtUx4NA2xciBrXki4KSiV">
+          <span class="nav-tab-icon" data-page-node-id="ngB8dfnyLZPPxtGsTi0FnU">设</span>
+          <span class="nav-tab-label" data-page-node-id="3Qviq9AXjINLFHmUyPDMdj">设置</span>
+        </button>
+        <button class="nav-tab" data-tab="profile" title="我的" data-page-node-id="UkEXHcnI0BSXMbrhHGKZ5I">
+          <span class="nav-tab-icon" data-page-node-id="2ixCwTznkoC2nCmRj6BuVf">我</span>
+          <span class="nav-tab-label" data-page-node-id="kqG30NFwqKq4SbG1kCr4EK">我的</span>
+        </button>
+        <button class="nav-tab" data-tab="transfer" title="文件" data-page-node-id="WIYWKLUGm6ZyC4C6HThAjy">
+          <span class="nav-tab-icon" data-page-node-id="T4aBhJ1hwKmltUflHQGhzE">文</span>
+          <span class="nav-tab-label" data-page-node-id="pF9hzeyNEPiZodGSbDR0Wf">文件</span>
+        </button>
+        <button class="nav-tab" data-tab="shop" title="商店" data-page-node-id="SHOP_TAB_001">
+          <span class="nav-tab-icon" data-page-node-id="SHOP_TAB_002">店</span>
+          <span class="nav-tab-label" data-page-node-id="SHOP_TAB_003">商店</span>
+        </button>
+        <!-- 控制台入口：仅大管理可见，点击进入管理员界面 -->
+        <button class="nav-tab hidden" data-tab="admin" id="adminEntryTab" title="控制台（仅大管理）" data-page-node-id="ADMIN_ENTRY_001">
+          <span class="nav-tab-icon" data-page-node-id="ADMIN_ENTRY_002">控</span>
+          <span class="nav-tab-label" data-page-node-id="ADMIN_ENTRY_003">控制</span>
+        </button>
+      </nav>
+
+    </aside>
+
+    <!-- ====== 右侧主区域（按选中 Tab 切换内容） ====== -->
+    <main class="page-main" id="pageMain" data-page-node-id="6SK9tG7ekw9SGphx3WGvJj">
+      <!-- JS 根据 activeTab 渲染不同视图 -->
+    </main>
+
+  </div>
+
+  <!-- ============ 弹窗（保留 的弹窗结构） ============ -->
+
+  <!-- 聊天背景设置弹窗 -->
+  <div class="modal-overlay" id="bgSettingModal" data-page-node-id="vMs4M4uwuz6DpUZUEcM8WR">
+    <div class="modal modal-bg-setting" data-page-node-id="FAu8uftpk5gAWCFnhbQXdB">
+      <h2 class="modal-title" data-page-node-id="dPu5VUHvGoWKgkkaZjWpgn">聊天背景</h2>
+      <p class="modal-desc" data-page-node-id="IuH3XfZABhMqXHADD1BmY8">背景只保存在你这台设备上，每位同学可以各设各的</p>
+
+      <div class="bg-section-title" data-page-node-id="PJ2To316DMogzTbCsGdPOX">预设主题</div>
+      <div class="bg-preset-grid" id="bgPresetGrid" data-page-node-id="DuKoFk5c6A0vRPLw39LQeL"></div>
+
+      <div class="bg-section-title" data-page-node-id="asFx1nEZYcKgJXV5z7iRYr">自定义图片</div>
+      <div class="bg-url-row" data-page-node-id="UVsqBdNMIlgUX2esIMECOR">
+        <input type="text" class="input" id="bgImageUrl" placeholder="粘贴图片链接（http:// 或 https:// 开头）" data-page-node-id="sa6L7XbuYItHPeoFLVIABI">
+        <button class="btn btn-outline" id="bgApplyUrlBtn" data-page-node-id="HuLCMRjpMrsIpIjm1kcf5J">应用</button>
+      </div>
+      <div class="bg-file-row" data-page-node-id="BNwBQ5fwqM3tpphtceA23E">
+        <button class="btn btn-outline" id="bgChooseFileBtn" data-page-node-id="DCyBprdVJN3fbBCnPeWHhN">选择本地图片</button>
+        <span class="bg-file-hint" id="bgFileHint" data-page-node-id="NbuApVN5IWiQvKW6bVnHdt">图片不会上传，只存在你电脑里（建议小于 1MB）</span>
+        <input type="file" id="bgImageFile" accept="image/*" class="hidden" data-page-node-id="IrzaqXNFD0IyN2lcFwcT7B">
+      </div>
+
+      <div class="bg-section-title" data-page-node-id="QZNHcvD4PSxIErRZql4d3P">气泡透明度</div>
+      <div class="bg-alpha-row" data-page-node-id="1C1uhaPLjDkFikwjskYogS">
+        <input type="range" id="bubbleAlphaRange" min="40" max="100" step="5" value="100" data-page-node-id="sR63WLU2oE27QPjBWRFED6">
+        <span class="bg-alpha-val" id="bubbleAlphaVal" data-page-node-id="gXWnsSL7pWaCVmqaNcBSsU">100%</span>
+      </div>
+      <p class="bg-alpha-hint" data-page-node-id="dp0SkSBhXzaChiAGPD02yH">背景是图片时，把气泡调透明一点更好看</p>
+
+      <div class="modal-actions" data-page-node-id="0bAW52QvBKEYiLunuQJfNW">
+        <button class="btn btn-outline" id="bgResetBtn" data-page-node-id="UuSD0KuJIfgzHp1Xf5ecBa">恢复默认</button>
+        <button class="btn btn-primary" id="bgDoneBtn" data-page-node-id="HlFurjDEg0C9HF45NABr6n">完成</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 换头像弹窗 -->
+  <div class="modal-overlay" id="avatarModal" data-page-node-id="RNBxNqXrlUfaHhnyC37wOw">
+    <div class="modal modal-avatar" data-page-node-id="HNxFw2iCpbTMPBAt5Smasg">
+      <h2 class="modal-title" data-page-node-id="OEltyz93Zh4gRupDWAm0DF">更换头像</h2>
+      <p class="modal-desc" data-page-node-id="78XgElECD746Uc8vc1nRh0">选一张图片当头像，同学们都能看到（2MB 以内）</p>
+      <div class="avatar-preview-row" data-page-node-id="iV4LtplRfWVWl0FCIt2gwn">
+        <div id="avatarPreview" data-page-node-id="5vRRwawRH1OuuwrqPjqmqK"></div>
+      </div>
+      <div class="avatar-file-row" data-page-node-id="omLzuyENHuh0sveUGOWvsR">
+        <button class="btn btn-outline" id="avatarChooseBtn" data-page-node-id="GBDdBwb4HTXLfVQAWmIWZT">选择图片</button>
+        <span class="avatar-file-hint" data-page-node-id="3dbT4raToB7KB9aWBLZ0Lu">支持 jpg / png / gif，建议正方形</span>
+        <input type="file" id="avatarFileInput" accept="image/*" class="hidden" data-page-node-id="qzDlF0RletFNijucH63eCj">
+      </div>
+      <div class="modal-actions" data-page-node-id="BxwyhoGedKlFJVow0tIrCu">
+        <button class="btn btn-outline" id="avatarResetBtn" data-page-node-id="P7D6YxJl2zCpoPHzYgCctG">恢复默认</button>
+        <button class="btn btn-outline" id="avatarCancelBtn" data-page-node-id="MdpRpPUnBUKvJuBkeIhPOw">取消</button>
+        <button class="btn btn-primary" id="avatarUploadBtn" data-page-node-id="iqnUAjTTcN11CNCarCY3NA">确定</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 修改用户名弹窗 -->
+  <div class="modal-overlay" id="usernameModal" data-page-node-id="ySrwxKlCgkAUiJpfCX08Ia">
+    <div class="modal" style="width:380px;" data-page-node-id="JCo73uX6LkdASMu2D0zlBn">
+      <h2 class="modal-title" data-page-node-id="hBnxV5sIGIGHccviOcjMB0">修改用户名</h2>
+      <p class="modal-desc" data-page-node-id="9jBt6TAXLZ4TGO5RD8N0eU">修改后其他同学下次刷新就能看到（用户名不能重复）</p>
+      <p class="modal-desc" id="renameCardHint" style="color:#f5a623;">改名将消耗 1 张改名卡</p>
+      <div class="form-item" data-page-node-id="Zxiakz0HNGngCQv96mwYyQ">
+        <label data-page-node-id="R4r5uTbq6oVftYFbJAH8or">新用户名</label>
+        <input type="text" class="input" id="newUsername" placeholder="2~12 个字，不能重复" autocomplete="off" maxlength="12" data-page-node-id="i9QswkkObnB5fVyyc7xMHI">
+      </div>
+      <div class="modal-actions" data-page-node-id="J5bjJCOChW1GDriaVWWXIn">
+        <button class="btn btn-outline" id="usernameCancel" data-page-node-id="RuCxgpwNFbBqvzmtexaiDQ">取消</button>
+        <button class="btn btn-primary" id="usernameConfirm" data-page-node-id="9Iu7JXOMOxQ3xjhANLjsmE">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 修改密码弹窗 -->
+  <div class="modal-overlay" id="passwordModal" data-page-node-id="SWNi0xKCY4ti041OTBfaB3">
+    <div class="modal" style="width:380px;" data-page-node-id="Y0soMRNdnuKZnW3VDmvKtT">
+      <h2 class="modal-title" data-page-node-id="PmMKqR4f01niG1HdWW2o9A">修改密码</h2>
+      <p class="modal-desc" data-page-node-id="6mvkAF4ELKlVLQ02Ocgsus">修改后下次登录需用新密码</p>
+      <div class="form-item" data-page-node-id="eUY9VY6deLEHKzUu2Ul2lP">
+        <label data-page-node-id="BCN5EI3IQKelDvRRRoTSkf">当前密码</label>
+        <input type="password" class="input" id="oldPassword" placeholder="输入当前密码" autocomplete="off" data-page-node-id="CaFcYpqX2eqKooFFJnCOAe">
+      </div>
+      <div class="form-item" data-page-node-id="TfJYXj3BtiEUnBpn7mYHc0">
+        <label data-page-node-id="sFCAbW24jiGIFFoRyr0b0e">新密码</label>
+        <input type="password" class="input" id="newPassword" placeholder="至少 2 个字符" autocomplete="off" data-page-node-id="FgKIKjWQrMwnT9rxdGBecg">
+      </div>
+      <div class="form-item" data-page-node-id="IdXoXGAQ92gUw8jfIgAzmT">
+        <label data-page-node-id="8FB3AE8Tg6FmjhhcjqrcF2">确认新密码</label>
+        <input type="password" class="input" id="newPassword2" placeholder="再输一次新密码" autocomplete="off" data-page-node-id="3e6H6yDQjo1Ht6Ts9tpC52">
+      </div>
+      <div class="modal-actions" data-page-node-id="NbKG3tW9sEFZSbtOI8iHAq">
+        <button class="btn btn-outline" id="passwordCancel" data-page-node-id="lCoSWiJs6GvOEM9foDWt8d">取消</button>
+        <button class="btn btn-primary" id="passwordConfirm" data-page-node-id="BfwvdV9OQjXDCH26Xy5CYp">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 广播弹窗 -->
+  <div class="modal-overlay" id="broadcastModal" data-page-node-id="valHuMx4hXhPblSVAiGJVe">
+    <div class="modal" data-page-node-id="hVCkgf8jVKWFBeWGxbVz7f">
+      <h2 class="modal-title" data-page-node-id="FWgA6WkiU5V4S99CudRsFX">发布广播</h2>
+      <p class="modal-desc" data-page-node-id="bN08EAmfE3D0ajUf6FlHLe">广播将发送到总群，所有人可见</p>
+      <div class="form-item" style="margin-bottom: 20px;" data-page-node-id="ZfNywxyMrlkQi1SRDnSDaK">
+        <textarea class="input" id="broadcastText" rows="4" placeholder="输入广播内容..." style="resize: vertical;"></textarea>
+      </div>
+      <div class="modal-actions" data-page-node-id="AI9WoQ7eQXT1uuBgHQu0qr">
+        <button class="btn btn-outline" id="broadcastCancel" data-page-node-id="bdih8AjcUTBV5lZFyGgJFD">取消</button>
+        <button class="btn btn-primary" id="broadcastSend" data-page-node-id="6RSpXmL3GbgcEtQ0xPlWhr">发送广播</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="groupMembersModal">
+    <div class="modal" style="width:400px;">
+      <h2 class="modal-title">群成员</h2>
+      <p class="modal-desc" id="groupMembersDesc">管理群成员</p>
+      <div id="groupMembersList" style="max-height:50vh;overflow-y:auto;"></div>
+      <div class="modal-actions" id="groupMembersActions">
+        <button class="btn btn-outline" id="groupMembersClose">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 个人主页弹窗（用户列表点击查看他人资料） -->
+  <div class="modal-overlay" id="profileModal">
+    <div class="modal" style="width:360px;">
+      <div id="profileModalBody"></div>
+    </div>
+  </div>
+
+  <!-- 编辑个人简介弹窗 -->
+  <div class="modal-overlay" id="bioModal">
+    <div class="modal" style="width:380px;">
+      <h2 class="modal-title">编辑个人简介</h2>
+      <p class="modal-desc">简介会显示在别人查看你主页时（最多 300 字）</p>
+      <div class="form-item">
+        <textarea class="input" id="bioInput" rows="4" maxlength="300" placeholder="介绍一下自己吧..." style="resize: vertical;"></textarea>
+      </div>
+      <div class="bio-count" style="text-align:right;font-size:12px;color:var(--text-light);margin-top:4px;"><span id="bioCount">0</span>/300</div>
+      <div class="modal-actions">
+        <button class="btn btn-outline" id="bioCancel">取消</button>
+        <button class="btn btn-primary" id="bioConfirm">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 自定义 CSS 弹窗（个人皮肤，仅网页版） -->
+  <div class="modal-overlay" id="cssModal">
+    <div class="modal" style="width:520px;">
+      <h2 class="modal-title">自定义样式（CSS）</h2>
+      <p class="modal-desc">选择本机一个 .css 文件来改论坛外观，只对你自己生效（不会上传给别人看）</p>
+      <div class="css-preset-row" style="margin-bottom:14px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+        <span style="font-size:13px;color:var(--text-secondary);">预设主题：</span>
+        <button class="btn btn-outline btn-sm" id="cssDarkPreset" style="padding:6px 14px;">暗色主题</button>
+        <button class="btn btn-outline btn-sm" id="cssDownloadBtn" style="padding:6px 14px;">下载暗色 CSS 模板</button>
+      </div>
+      <div class="form-item">
+        <div class="css-file-row">
+          <input type="file" id="cssFileInput" accept=".css" class="hidden">
+          <button class="btn btn-outline" id="cssChooseBtn">选择 CSS 文件</button>
+          <span class="css-file-name" id="cssFileName">未选择文件</span>
+        </div>
+      </div>
+      <p class="css-hint" style="font-size:12px;color:var(--text-light);margin-top:6px;">提示：出于安全，CSS 里不能使用 <code>url(...)</code> 外链图片或 <code>@import</code>（否则不生效）</p>
+      <div class="modal-actions">
+        <button class="btn btn-outline" id="cssClear">清除样式</button>
+        <button class="btn btn-outline" id="cssCancel">取消</button>
+        <button class="btn btn-primary" id="cssConfirm">应用</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="createGroupModal">
+    <div class="modal" style="width:400px;">
+      <h2 class="modal-title">新建群聊</h2>
+      <p class="modal-desc">给群聊起个名字，可选一张标志图片当群头像（1MB 以内）</p>
+      <div class="form-item">
+        <label>群聊名称（必填，最多 20 字）</label>
+        <input class="input" id="groupNameInput" maxlength="20" placeholder="例如：数学作业互助组">
+      </div>
+      <div class="form-item">
+        <label>群聊标志图片（可选，1MB 以内）</label>
+        <input type="file" class="input" id="groupIconInput" accept="image/*" style="padding:8px;">
+        <div id="groupIconPreview" style="display:none;margin-top:8px;text-align:center;">
+          <img id="groupIconPreviewImg" style="width:64px;height:64px;object-fit:cover;border-radius:8px;">
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-outline" id="createGroupCancel">取消</button>
+        <button class="btn btn-primary" id="createGroupConfirm">创建</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 图片查看器：点图片在软件内全屏预览（不跳浏览器） -->
+  <div class="image-viewer" id="imageViewer">
+    <img class="image-viewer-img" alt="图片预览">
+  </div>
+
+  <script defer src="js/config.js"></script>
+  <script defer src="js/common.js"></script>
+  <script defer src="js/pktip.js"></script>
+  <script defer src="js/pkime.js"></script>
+  <script defer src="js/cloud.js"></script>
+  <script defer src="js/chat.js"></script>
+</body>
+</html>

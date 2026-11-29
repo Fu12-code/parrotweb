@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-page-node-id="TaZ3fAn35dDeiVnpHhQhUP">
+<head data-page-node-id="Ewf3fjhId6mLnBbK5CIGpa">
+  <meta charset="UTF-8" data-page-node-id="VwmOvIxvAqmKA0Hciq3fj5">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" data-page-node-id="6Xt3SEmZaDcQY6oKUblNkr">
+  <title>文件互传 - 鹦鹉论坛 2.0</title>
+  <link rel="icon" href="favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="stylesheet" href="css/common.css" data-page-node-id="gQn4r6aUULqTBF0CRMBoS9">
+  <link rel="stylesheet" href="css/transfer.css" data-page-node-id="HPP7AmNSYgiIh018K2rdy7">
+</head>
+<body data-page-node-id="8Bk0LNboGJ9MXreFQRc9vo">
+
+  <div class="transfer-app" data-page-node-id="NKnPYi2Vi13375NZLh44xO">
+
+    <!-- ====== 顶部栏 ====== -->
+    <header class="transfer-header" data-page-node-id="38K8sLfgzGFKQ4CxRk8kkF">
+      <div class="header-left" data-page-node-id="JpcDWkb9DFPGrtj79864P1">
+        <a href="chat.html" class="btn btn-outline" data-page-node-id="RnCB28R5T0astPvVxzd6Tx">返回聊天</a>
+        <h1 data-page-node-id="pX3cFF2vHGKQ3ge1Amo6zD">文件互传</h1>
+      </div>
+      <div class="header-right" data-page-node-id="Mk8c6gTF36gnsnILu6vqet">
+        <span class="transfer-tip" data-page-node-id="4yZgJWtN2ATO4BTKUHo8XW">5个通道 | 不超过20MB | 下载后清除 | 3天未领自动清</span>
+        <button class="btn btn-text" id="refreshBtn" data-page-node-id="oGZJ304vzseRkB3A8rWbRY">刷新</button>
+      </div>
+    </header>
+
+    <!-- ====== 通道网格 ====== -->
+    <main class="channels-grid" id="channelsGrid" data-page-node-id="nbXbGgaLQJaOxbT7IkxmmI">
+      <!-- JS 动态渲染 -->
+    </main>
+
+  </div>
+
+  <!-- ====== 上传弹窗 ====== -->
+  <div class="modal-overlay" id="uploadModal" data-page-node-id="vdcGWa3JPjmQjFNDs8R8ai">
+    <div class="modal" data-page-node-id="ilZUzeT99ZWIOaBOGhYcLh">
+      <h2 class="modal-title" data-page-node-id="jTSu1fjOYMaDUPSboYtmpo">上传文件到通道 <span id="uploadChannelNum" data-page-node-id="wPNiuDJA8Wba3JO4tWLOM5"></span></h2>
+      <p class="modal-desc" data-page-node-id="3CMAcYoHIMkAEB5tbXrO0h">文件不超过 20MB，上传后设密码保护</p>
+      <div class="form-item" data-page-node-id="3E2Iq8iJjjgLK8yZ50HwHg">
+        <label data-page-node-id="XAgdOCiGehP90XpFXEZYnb">选择文件</label>
+        <div class="file-drop" id="fileDrop" data-page-node-id="K4AtBJaWeivdot3ijn4hJ6">
+          <input type="file" id="fileInput" hidden data-page-node-id="B1GQgcug4gFE0VTthSzGKx">
+          <div class="file-drop-text" id="fileDropText" data-page-node-id="r7yVCKemSmcQZEZwxzz230">点击选择文件（不超过20MB）</div>
+        </div>
+      </div>
+      <div class="form-item" data-page-node-id="82T4vtnM80sknnlmtUCH2h">
+        <label data-page-node-id="glJ9iY3DFwQif8atfQvLA6">下载密码</label>
+        <input type="text" class="input" id="uploadPassword" placeholder="设置下载密码（至少 2 位）" autocomplete="off" data-page-node-id="g03nW9hAbJMeWckC61tb7w">
+      </div>
+      <div class="form-item" data-page-node-id="jmAJhSD0zLRg6rijsTlfV6">
+        <label data-page-node-id="EAALyf6cFZrnlKK3i48n4o">确认密码</label>
+        <input type="text" class="input" id="uploadPassword2" placeholder="再输一次密码" autocomplete="off" data-page-node-id="5r2feaaPBDz06NSkQInL3Q">
+      </div>
+      <div class="modal-actions" data-page-node-id="5OVqPEJzi8nCTg2Vndxwaf">
+        <button class="btn btn-outline" id="uploadCancel" data-page-node-id="fszAvNvzJk6opgMRegXoA8">取消</button>
+        <button class="btn btn-primary" id="uploadConfirm" data-page-node-id="tqEC8wPOFhgmWFe3crD9ve">上传</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====== 下载弹窗 ====== -->
+  <div class="modal-overlay" id="downloadModal" data-page-node-id="dAwuLDn74y7XABVMCya3Ui">
+    <div class="modal" data-page-node-id="ueTjZ9z3OrYuj4fqoFAGEb">
+      <h2 class="modal-title" data-page-node-id="0a8rJDXlJepP45ihDcWgNM">下载文件</h2>
+      <div class="file-info-box" id="downloadFileInfo" data-page-node-id="bhb5qjzOdAFsfBl1DQNsMZ">
+        <!-- JS 填充 -->
+      </div>
+      <div class="form-item" data-page-node-id="svamrv51DfwEmBTdm7p7OV">
+        <label data-page-node-id="SaaAINyPY44Z5tGDDi3h3R">输入密码</label>
+        <input type="text" class="input" id="downloadPassword" placeholder="输入下载密码" autocomplete="off" data-page-node-id="gCKXsICXUJlIioIy7eGFuv">
+      </div>
+      <div class="modal-actions" data-page-node-id="hvEVVaXJ6Q5HjreLEGRPFf">
+        <button class="btn btn-outline" id="downloadCancel" data-page-node-id="EjHMpAcCOIsOFN4sKoe1KA">取消</button>
+        <button class="btn btn-primary" id="downloadConfirm" data-page-node-id="vRHOTWXEAu51DKJMhhFguB">下载</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====== 管理员清空弹窗 ====== -->
+  <div class="modal-overlay" id="clearModal" data-page-node-id="q2giqC5xJw35nNPbBD3PQc">
+    <div class="modal" data-page-node-id="PMFPunFliHi7DB6oGddKgb">
+      <h2 class="modal-title" data-page-node-id="GWVcDYghF6uFTqd5F1o1fA">清空通道</h2>
+      <p class="modal-desc" id="clearDesc" data-page-node-id="DRVxhBqq2QfP1FkD7ek8et"></p>
+      <div class="form-item" data-page-node-id="l0rrBdJ305KMcFZNebuNrO">
+        <label data-page-node-id="rkHWxKTPP7t51ygtyqt560">输入"确认清空"</label>
+        <input type="text" class="input" id="clearConfirmInput" placeholder='输入 确认清空' data-page-node-id="DQuUlC7GUjd7rzt1Drf2C0">
+      </div>
+      <div class="modal-actions" data-page-node-id="UHEPJz6pkJSkhZSpDJmC8R">
+        <button class="btn btn-outline" id="clearCancel" data-page-node-id="tsERXbmKqKFgjUMP5cD5Eb">取消</button>
+        <button class="btn btn-danger" id="clearConfirmBtn" data-page-node-id="09KmmNUvnCLfUs2GJXY0R8">清空</button>
+      </div>
+    </div>
+  </div>
+
+  <script defer src="js/config.js"></script>
+  <script defer src="js/common.js"></script>
+  <script defer src="js/cloud.js"></script>
+  <script defer src="js/transfer.js"></script>
+</body>
+</html>
