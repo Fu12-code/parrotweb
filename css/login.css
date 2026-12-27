@@ -57,8 +57,10 @@ body {
   margin-bottom: 28px;
 }
 .login-header h1 {
+  font-family: var(--font-display);
   font-size: 24px;
   font-weight: 700;
+  letter-spacing: 0.5px;
   color: var(--text-main);
   margin-bottom: 4px;
 }
@@ -249,6 +251,7 @@ body {
 }
 
 .guide-section-title {
+  font-family: var(--font-display);
   font-size: 15px;
   font-weight: 700;
   color: var(--primary);

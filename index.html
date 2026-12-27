@@ -119,7 +119,7 @@
         <ol data-page-node-id="Hm70xB6lVfUXTk646oYVkG">
           <li data-page-node-id="YTtsxx6OxX7BsUSpMV0zf9">点右上角「管理员登录」按钮</li>
           <li data-page-node-id="QF5eFp0sYeMy3lk8DJ70re">在弹出的窗口里输入管理员密钥</li>
-          <li data-page-node-id="YiwIFk9pMfLA0E43icaLNA">密钥正确后，即以「大管理」身份进入</li>
+          <li data-page-node-id="YiwIFk9pMfLA0E43icaLNA">密钥正确后，即以专用「管理员」大管理身份进入（不会登录到某个人的私人账号）</li>
         </ol>
       </div>
 
@@ -200,6 +200,26 @@
   <div class="modal-overlay" id="changelogModal" data-page-node-id="yGBDzRuUIYHOM5RX3g2EtC">
     <div class="modal modal-guide" data-page-node-id="IuiJWBGJoCMxXviMGDYKGL">
       <h2 class="modal-title" data-page-node-id="Pw96LApZWeCU5GMbqXVQN9">更新日志</h2>
+      <div class="log-item">
+        <div class="log-head">
+          <span class="log-version">12.27.3f 管理员登录账号修正</span>
+          <span class="log-date">2026-12-27</span>
+        </div>
+        <ul>
+          <li>修复「管理员登录」误登到付羿民账号的问题：现在固定登录专用「管理员」大管理号</li>
+          <li>同步修复修改管理员密钥时把新密码写到私人账号上的问题</li>
+        </ul>
+      </div>
+      <div class="log-item">
+        <div class="log-head">
+          <span class="log-version">12.27.2u 标题字体与等宽统一</span>
+          <span class="log-date">2026-12-27</span>
+        </div>
+        <ul>
+          <li>登录页品牌名、各页面主标题、弹窗标题、管理页统计大数字改用等线 / Bahnschrift（Win10 自带，不加载外链字体）</li>
+          <li>正文、消息气泡与输入框字体不变；代码块、终端、邀请码等宽字体统一走 --font-mono</li>
+        </ul>
+      </div>
       <div class="log-item">
         <div class="log-head">
           <span class="log-version">12.27.1u 违禁词覆盖更多入口</span>

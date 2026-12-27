@@ -34,6 +34,12 @@
   --shadow-sm: 0 1px 4px rgba(0, 0, 0, 0.08);
   --shadow-md: 0 2px 12px rgba(0, 0, 0, 0.12);
   --shadow-lg: 0 4px 20px rgba(0, 0, 0, 0.15);
+
+  /* 字体：
+     --font-display 只用于标题、品牌名、统计大数字（等线 / Bahnschrift，Win10 自带，无需外链）；
+     --font-mono 统一代码块 / 终端 / 邀请码等宽显示；正文仍走下方系统字体栈，保持可读性。 */
+  --font-display: "Bahnschrift", "DengXian", "等线", "Microsoft YaHei UI", "Segoe UI", sans-serif;
+  --font-mono: Consolas, "Cascadia Mono", "SF Mono", Menlo, "Courier New", monospace;
 }
 
 /* ---------- 重置 ---------- */
@@ -146,6 +152,7 @@ input, button, textarea { font-family: inherit; font-size: inherit; outline: non
 .modal-overlay.active .modal { transform: translateY(0); }
 
 .modal-title {
+  font-family: var(--font-display);
   font-size: 18px;
   font-weight: 600;
   margin-bottom: 20px;
