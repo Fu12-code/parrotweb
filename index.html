@@ -170,7 +170,7 @@
         <ol data-page-node-id="yVRHQBV2njbtNtEIpMWXho">
           <li data-page-node-id="VwKIMRCln4kwj4tobuuDTM"><b data-page-node-id="O9o7WmerRYy4kslMFpEk3x">不允许批量注册账号。</b>每人只注册一个自己的账号，重复注册、乱建账号的会被管理员直接删除</li>
           <li data-page-node-id="R8goiKG20CSGO3Hb2oAWb0"><b data-page-node-id="i8cTCMZnKYkaxOf0D91vP2">不允许刷屏。</b>不要连续发送大量无意义消息，刷屏会被禁言，情节严重的封号或删除</li>
-          <li data-page-node-id="dYEFZmcuMyst0V7MdWMEad"><b data-page-node-id="2xkC0aiYxDq9JcOrAETD5R">禁止骂人。</b>消息里含违禁词（脏话等）的，发送时会被自动替换成一句随机的战场古诗</li>
+          <li data-page-node-id="dYEFZmcuMyst0V7MdWMEad"><b data-page-node-id="2xkC0aiYxDq9JcOrAETD5R">禁止骂人。</b>消息、工单、用户名、简介、群名、文件名等含违禁词（脏话等）的，会被拦截并自动禁言 5 分钟</li>
           <li data-page-node-id="Ghugaukcu57bjjY5ZkWOUb">文明聊天，不要骂人、不要发别人的隐私信息</li>
           <li data-page-node-id="kWDAFDmDtxIcYEIgMbjFsb">违反规则的账号，管理员有权封禁或永久删除（包括全部聊天记录）</li>
         </ol>
@@ -200,6 +200,16 @@
   <div class="modal-overlay" id="changelogModal" data-page-node-id="yGBDzRuUIYHOM5RX3g2EtC">
     <div class="modal modal-guide" data-page-node-id="IuiJWBGJoCMxXviMGDYKGL">
       <h2 class="modal-title" data-page-node-id="Pw96LApZWeCU5GMbqXVQN9">更新日志</h2>
+      <div class="log-item">
+        <div class="log-head">
+          <span class="log-version">12.27.1u 违禁词覆盖更多入口</span>
+          <span class="log-date">2026-12-27</span>
+        </div>
+        <ul>
+          <li>违禁词从消息 / 工单 / 红包祝福语扩展到：注册申请用户名、改名、个人简介、群名、文件互传文件名、链接夹标题、上架头像框名</li>
+          <li>所有入口统一由服务端判定，非管理员命中即拦截并禁言 5 分钟；链接与头像框只检查自定义文字，不检查网址</li>
+        </ul>
+      </div>
       <div class="log-item">
         <div class="log-head">
           <span class="log-version">12.26.8u 移除客户端下载</span>

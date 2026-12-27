@@ -1225,7 +1225,7 @@ async function createGroupAction(name, iconFile) {
     await renderChatList();
     await selectChat(getGroupChatId(res.group.id));
   } catch (err) {
-    showToast('创建失败：' + err.message);
+    if (!(await onAutoMuteError(err))) showToast('创建失败：' + err.message);
   }
 }
 
@@ -2083,7 +2083,7 @@ async function saveMessageToLinks(msgId, btn) {
     if (activeTab === 'profile') paintUserLinks(res.list);
     showToast('已存入链接夹');
   } catch (err) {
-    showToast('保存失败：' + err.message);
+    if (!(await onAutoMuteError(err))) showToast('保存失败：' + err.message);
   } finally {
     if (btn && btn.isConnected) { btn.disabled = false; btn.textContent = '📌 存链接'; }
   }
@@ -3727,7 +3727,7 @@ function initUsernameModal() {
       showToast(isAdminFree ? '用户名已更新' : ('用户名已更新，剩余改名卡 ' + left + ' 张'));
       modal.classList.remove('active');
     } catch (err) {
-      showToast('修改失败：' + err.message);
+      if (!(await onAutoMuteError(err))) showToast('修改失败：' + err.message);
     }
   });
 }
@@ -3790,7 +3790,7 @@ function initBioModal() {
       renderProfilePage();
       showToast('简介已保存');
     } catch (err) {
-      showToast('保存失败：' + err.message);
+      if (!(await onAutoMuteError(err))) showToast('保存失败：' + err.message);
     }
   });
 }
@@ -4848,7 +4848,7 @@ async function confirmLinkSave() {
     closeLinkModal();
     showToast(editId ? '已更新链接' : '已加入链接夹');
   } catch (err) {
-    showToast('保存失败：' + err.message);
+    if (!(await onAutoMuteError(err))) showToast('保存失败：' + err.message);
   } finally {
     btn.disabled = false;
   }
@@ -5023,7 +5023,7 @@ function promptUpload(channelId) {
       showToast('上传成功');
       await refreshTransferChannels();
     } catch (err) {
-      showToast('上传失败：' + err.message);
+      if (!(await onAutoMuteError(err))) showToast('上传失败：' + err.message);
     }
   };
   input.click();
