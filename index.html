@@ -83,16 +83,6 @@
 
     <!-- 技术标识 -->
     <div class="powered-by" data-page-node-id="r31hDM3OHBDHSFKtRs4NNb">使用鹦鹉云技术</div>
-
-    <!-- 下载客户端入口 -->
-    <button class="download-client-btn" id="downloadClientBtn">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-        <polyline points="7 10 12 15 17 10"/>
-        <line x1="12" y1="15" x2="12" y2="3"/>
-      </svg>
-      下载电脑客户端
-    </button>
   </div>
 
   <!-- 管理员登录弹窗 -->
@@ -210,6 +200,289 @@
   <div class="modal-overlay" id="changelogModal" data-page-node-id="yGBDzRuUIYHOM5RX3g2EtC">
     <div class="modal modal-guide" data-page-node-id="IuiJWBGJoCMxXviMGDYKGL">
       <h2 class="modal-title" data-page-node-id="Pw96LApZWeCU5GMbqXVQN9">更新日志</h2>
+      <div class="log-item">
+        <div class="log-head">
+          <span class="log-version">12.26.8u 移除客户端下载</span>
+          <span class="log-date">2026-12-26</span>
+        </div>
+        <ul>
+          <li>登录页移除「下载电脑客户端」入口与下载弹窗，鹦鹉论坛现在只提供网页版</li>
+          <li>同步更新 README.md 的功能、目录与后端说明</li>
+        </ul>
+      </div>
+      <div class="log-item">
+        <div class="log-head">
+          <span class="log-version">12.26.7u 线性 SVG 图标</span>
+          <span class="log-date">2026-12-26</span>
+        </div>
+        <ul>
+          <li>左侧导航与设置页的单字图标统一换成线性 SVG 图标，颜色跟随主题、高亮时自动反白</li>
+          <li>不加载外链字体，Win10 / 手机上显示一致；旧缓存下仍降级显示原来的单字</li>
+        </ul>
+      </div>
+      <div class="log-item">
+        <div class="log-head">
+          <span class="log-version">12.26.6u 站内消息开关</span>
+          <span class="log-date">2026-12-26</span>
+        </div>
+        <ul>
+          <li>设置页新增「站内消息」开关，可关闭右下角新消息提醒卡片，关闭时现有卡片立即收起</li>
+          <li>与「系统通知」开关互相独立；关闭期间仍记录已读消息，重新开启不会补弹历史消息</li>
+        </ul>
+      </div>
+      <div class="log-item">
+        <div class="log-head">
+          <span class="log-version">12.26.5u 红包领取者显示开关</span>
+          <span class="log-date">2026-12-26</span>
+        </div>
+        <ul>
+          <li>设置页新增「红包领取者显示」开关，可隐藏红包卡片里的领取者名单</li>
+          <li>开关只影响本机显示（已领人数仍照常显示），切换后立即生效</li>
+        </ul>
+      </div>
+      <div class="log-item">
+        <div class="log-head">
+          <span class="log-version">12.26.4u 红包头像对齐</span>
+          <span class="log-date">2026-12-26</span>
+        </div>
+        <ul>
+          <li>红包不再整条居中，改为像普通消息一样带发送者头像、名字和时间，紧贴头像左右对齐</li>
+          <li>红包外层不套自定义气泡皮肤，删除 / 撤回按钮照常可用</li>
+        </ul>
+      </div>
+      <div class="log-item">
+        <div class="log-head">
+          <span class="log-version">12.26.3u 工单发图</span>
+          <span class="log-date">2026-12-26</span>
+        </div>
+        <ul>
+          <li>工单输入框新增 🖼️ 按钮，可附带 1 张不超过 1MB 的图片，提交后直接在工单卡片里显示</li>
+          <li>撤回带图工单时，文字与配图都会恢复到输入框，方便重新编辑</li>
+        </ul>
+      </div>
+      <div class="log-item">
+        <div class="log-head">
+          <span class="log-version">12.26.2u 退出群聊</span>
+          <span class="log-date">2026-12-26</span>
+        </div>
+        <ul>
+          <li>群聊界面右上角新增「退出群聊」按钮，成员弹窗里所有成员也都能退出</li>
+          <li>群主退出时自动把群主转让给其他成员；若群里没有别人则直接解散群聊</li>
+        </ul>
+      </div>
+      <div class="log-item">
+        <div class="log-head">
+          <span class="log-version">12.26.1f 文件预览滚动修复</span>
+          <span class="log-date">2026-12-26</span>
+        </div>
+        <ul>
+          <li>修复聊天内 HTML / Markdown 文件预览异步撑开高度后，聊天区停在半路、不贴底的问题</li>
+          <li>仅当渲染时本来就贴底才自动补滚，不影响往上翻看历史消息</li>
+        </ul>
+      </div>
+      <div class="log-item">
+        <div class="log-head">
+          <span class="log-version">12.26.1u 合并文件互传页</span>
+          <span class="log-date">2026-12-26</span>
+        </div>
+        <ul>
+          <li>删除独立的 transfer.html / transfer.js / transfer.css，文件互传功能统一由 chat.js 的「文件」Tab 承担</li>
+          <li>3 天未领取自动清理已并入文件 Tab，进入页面时自动执行</li>
+        </ul>
+      </div>
+      <div class="log-item">
+        <div class="log-head">
+          <span class="log-version">12.25.5u 违禁词自动禁言</span>
+          <span class="log-date">2026-12-25</span>
+        </div>
+        <ul>
+          <li>发出含违禁词的消息 / 工单 / 文件名 / 红包祝福语，服务端直接拦截并自动禁言 5 分钟</li>
+          <li>处罚按服务器时间判定，改本地系统时间或绕过前端都无效；禁言状态即时生效</li>
+        </ul>
+      </div>
+      <div class="log-item">
+        <div class="log-head">
+          <span class="log-version">12.25.4u 消息一键存链接</span>
+          <span class="log-date">2026-12-25</span>
+        </div>
+        <ul>
+          <li>带链接的消息与文件卡片新增「📌 存链接」按钮，一键存入「我的」链接夹，自动去重</li>
+        </ul>
+      </div>
+      <div class="log-item">
+        <div class="log-head">
+          <span class="log-version">12.25.3u 群聊文件与预览</span>
+          <span class="log-date">2026-12-25</span>
+        </div>
+        <ul>
+          <li>「＋」菜单新增「📎 文件（≤1MB）」，群聊 / 私聊均可发送文档、代码、压缩包、图片等文件并下载</li>
+          <li>HTML 与 Markdown 文件在聊天里直接渲染预览：HTML 用沙箱 iframe（不执行脚本），Markdown 走安全解析</li>
+        </ul>
+      </div>
+      <div class="log-item">
+        <div class="log-head">
+          <span class="log-version">12.25.2u 个人链接夹</span>
+          <span class="log-date">2026-12-25</span>
+        </div>
+        <ul>
+          <li>「我的」页面新增「链接夹」，可添加、搜索、编辑、删除常用网址，点击直接在新标签打开</li>
+          <li>链接夹按账号存云端同步，仅支持 http / https 网址，最多 100 条</li>
+        </ul>
+      </div>
+      <div class="log-item">
+        <div class="log-head">
+          <span class="log-version">12.25.1u 语音 / 音频消息</span>
+          <span class="log-date">2026-12-25</span>
+        </div>
+        <ul>
+          <li>「＋」插入菜单新增「🎵 音频文件」和「🎤 录语音」，支持上传本地音频或在线录音（最长 30 秒、≤1MB），聊天内可直接播放</li>
+          <li>「🔗 链接 / B站」支持音频外链，自动识别 mp3 / wav / m4a / ogg / flac 等直链，也可手动指定「音频 / 语音」类型</li>
+          <li>站点目前是 HTTP，浏览器不允许在线录音时会提示改用音频文件上传或音频外链</li>
+        </ul>
+      </div>
+      <div class="log-item">
+        <div class="log-head">
+          <span class="log-version">12.22.2u 头像框单独定价</span>
+          <span class="log-date">2026-12-22</span>
+        </div>
+        <ul>
+          <li>管理页「资源」新增头像框价格设置，内置框和自定义头像框都能单独定价</li>
+          <li>价格设为 -1 即不可购买（商店灰显并禁用按钮），0 为免费，未设置默认 20 金币；已拥有的框仍可佩戴</li>
+          <li>管理终端新增 frameprice 命令，frames 命令也会显示各框价格；购买价格由服务端校验，防止绕过</li>
+        </ul>
+      </div>
+      <div class="log-item">
+        <div class="log-head">
+          <span class="log-version">12.22.1f 移除 MD / 富文本发送</span>
+          <span class="log-date">2026-12-22</span>
+        </div>
+        <ul>
+          <li>删掉输入框旁的「MD」和「富文本」按钮及相关编辑器库，文本发送回归简洁</li>
+          <li>保留「＋」插入菜单（图片 / 视频 / 链接）、红包按钮和换行显示；此前已发出的 Markdown 消息仍可正常查看</li>
+        </ul>
+      </div>
+      <div class="log-item">
+        <div class="log-head">
+          <span class="log-version">12.20.4u 富文本编辑器（所见即所得）</span>
+          <span class="log-date">2026-12-20</span>
+        </div>
+        <ul>
+          <li>输入框旁新增「富文本」按钮，打开所见即所得编辑器（本地 Toast UI Editor，不依赖外网）</li>
+          <li>支持加粗/斜体/删除线、标题、列表、引用、代码块、链接、表格等排版，带实时字数统计</li>
+          <li>发送时自动转成 Markdown 纯文本，@关联、#悄悄话、违禁词、转账、200 字限制全部照常生效</li>
+          <li>修复换行：普通消息 Shift+Enter 换行现在正常显示，Markdown 连续行也改成紧凑换行</li>
+        </ul>
+      </div>
+      <div class="log-item">
+        <div class="log-head">
+          <span class="log-version">12.20.1u 插入菜单 + Markdown 消息</span>
+          <span class="log-date">2026-12-20</span>
+        </div>
+        <ul>
+          <li>把「图 / 视频 / 链接」三个按钮合并成一个「＋」插入菜单，点开可选图片、视频、链接或 B站视频</li>
+          <li>新增 Markdown 发送：输入框旁点「MD」开关，支持标题、粗体、斜体、删除线、行内代码、代码块、引用、列表、分割线、链接和图片</li>
+          <li>Markdown 消息仍兼容 @ 关联、#定向悄悄话和自动链接；所有内容转义，不会执行 HTML/脚本</li>
+          <li>代码块深色底、等宽字体，长代码可横向滚动；会话列表和通知里显示 [MD] 预览</li>
+        </ul>
+      </div>
+      <div class="log-item">
+        <div class="log-head">
+          <span class="log-version">12.6.3f 修复红包卡片不显示（真正原因）</span>
+          <span class="log-date">2026-12-06</span>
+        </div>
+        <ul>
+          <li>修复红包发出后金币已扣、数据库有记录、DOM 里也有卡片，但页面上完全看不见的问题</li>
+          <li>真正原因：聊天区是纵向 flex 布局，消息多时红包卡片因 overflow:hidden 被 flex-shrink 压成 0 高度、内容被裁光</li>
+          <li>给红包卡片加 flex-shrink:0 锁定高度，从此消息再多也不会被压扁（浏览器实测高度 0px→66px 验证通过）</li>
+          <li>顺带让红包卡片在聊天区水平居中显示</li>
+        </ul>
+      </div>
+      <div class="log-item">
+        <div class="log-head">
+          <span class="log-version">12.6.2f 发红包后立即强制刷新</span>
+          <span class="log-date">2026-12-06</span>
+        </div>
+        <ul>
+          <li>发红包成功后立即把服务端返回的红包消息插入列表并强制重绘，不再只依赖签名判断</li>
+          <li>（该版未解决不显示问题，真凶见 12.6.3f）</li>
+        </ul>
+      </div>
+      <div class="log-item">
+        <div class="log-head">
+          <span class="log-version">12.6.1u 红包功能上线</span>
+          <span class="log-date">2026-12-06</span>
+        </div>
+        <ul>
+          <li>聊天工具栏新增「🧧红包」按钮：可发拼手气/等额红包，写祝福语，每人限领一次</li>
+          <li>红包以卡片形式显示在聊天里，实时显示领取进度和领取记录</li>
+          <li>领取和发放全程由服务端判定（原子扣款+行锁防并发超发），改系统时间或绕界面都刷不了金币</li>
+        </ul>
+      </div>
+      <div class="log-item">
+        <div class="log-head">
+          <span class="log-version">12.5.5f 修复旧缓存导致的崩溃</span>
+          <span class="log-date">2026-12-05</span>
+        </div>
+        <ul>
+          <li>修复有人打开聊天页报「云端连接失败：frameStyleSpec is not defined」进不去的问题</li>
+          <li>原因是浏览器缓存了旧版文件、和新版代码不匹配；现已加兼容兜底，旧缓存也不会崩</li>
+          <li>部署时自动给 js/css 加版本号，以后更新代码浏览器会自动重新下载，不用再强刷</li>
+        </ul>
+      </div>
+      <div class="log-item">
+        <div class="log-head">
+          <span class="log-version">12.5.4f 移除滚动拖影</span>
+          <span class="log-date">2026-12-05</span>
+        </div>
+        <ul>
+          <li>删掉快速滚动聊天时消息拖出的残影/拖影效果，滚动时消息保持清爽</li>
+          <li>其余流畅度优化（增量渲染、平滑滚动、Tab 淡入）保留不变</li>
+        </ul>
+      </div>
+      <div class="log-item">
+        <div class="log-head">
+          <span class="log-version">12.5.3f 修复私聊弹窗泄露</span>
+          <span class="log-date">2026-12-05</span>
+        </div>
+        <ul>
+          <li>修复重大隐私 Bug：别人之间的私聊、自己没加入的群聊也会在站内弹窗，点卡片还能直接跳进去</li>
+          <li>站内通知、会话预览现在都只处理自己参与的聊天，别人私聊内容不再出现在任何提示里</li>
+        </ul>
+      </div>
+      <div class="log-item">
+        <div class="log-head">
+          <span class="log-version">12.5.2u 自定义框样式大扩充</span>
+          <span class="log-date">2026-12-05</span>
+        </div>
+        <ul>
+          <li>自定义框新增 4 种样式：极光流动、霓虹闪烁、烈焰燃烧、心跳脉冲（原有单色/彩虹/修仙共 7 种）</li>
+          <li>消息气泡框现支持全部样式，不再只能用单色——彩虹、光效、霓虹等都能用在聊天气泡上</li>
+          <li>头像框和消息框统一同一套样式引擎，制作器预览与聊天页实际效果一致</li>
+        </ul>
+      </div>
+      <div class="log-item">
+        <div class="log-head">
+          <span class="log-version">12.5.1u 管理页三标签</span>
+          <span class="log-date">2026-12-05</span>
+        </div>
+        <ul>
+          <li>成员管理页改为三个标签：命令（统计+命令行）、审批（注册申请）、资源（自定义框制作器）</li>
+          <li>「审批」标签带待办数字角标，有新的注册申请时一眼能看到</li>
+          <li>移除内存占用饼图；「修改密钥」「清空全部消息」移入命令行标签页</li>
+        </ul>
+      </div>
+      <div class="log-item">
+        <div class="log-head">
+          <span class="log-version">11.29.1u 管理终端</span>
+          <span class="log-date">2026-11-29</span>
+        </div>
+        <ul>
+          <li>成员管理页的用户表格换成 CMD 风格命令行：输入 help 看全部指令，↑↓ 翻历史，Tab 补全</li>
+          <li>用户指令：ls 列表、find 查 ID、user 看资料、adduser 新建、setuser 改数据、ban/unban/mute/role 管理</li>
+          <li>消息指令：say 发总群、send 发指定聊天、msgs 查消息、delmsg/recall 删改；另有审批、统计等指令</li>
+          <li>删除用户、清空消息等危险指令需加 --force 确认；统计栏、内存图、注册审批等原有功能保留</li>
+        </ul>
+      </div>
       <div class="log-item">
         <div class="log-head">
           <span class="log-version">11.28.2f 修复撤回按钮消失</span>
@@ -1045,36 +1318,6 @@
       </div>
       <div class="modal-actions">
         <button class="btn btn-primary" id="faqClose">知道了</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- 下载客户端弹窗 -->
-  <div class="modal-overlay" id="downloadClientModal">
-    <div class="modal modal-guide">
-      <h2 class="modal-title">下载电脑客户端</h2>
-      <div class="download-client-body">
-        <p class="download-client-tip">把鹦鹉论坛装到电脑上，双击图标就能聊天，不用开浏览器。</p>
-        <div class="download-option">
-          <div class="download-option-info">
-            <div class="download-option-name">安装版（推荐）</div>
-            <div class="download-option-desc">自动安装，生成桌面图标和开始菜单，卸载面板里可卸载</div>
-          </div>
-          <a class="btn btn-primary download-btn" href="parakeet-setup.exe" download>下载安装版</a>
-        </div>
-        <div class="download-option">
-          <div class="download-option-info">
-            <div class="download-option-name">绿色便携版</div>
-            <div class="download-option-desc">免安装，下载后双击即可运行，可放 U 盘带走</div>
-          </div>
-          <a class="btn btn-outline download-btn" href="parakeet-portable.exe" download>下载绿色版</a>
-        </div>
-        <p class="download-client-warn">
-          提示：这是班级自制的软件，没有花钱买数字签名，360 等杀毒软件可能会弹「未知发布者 / 疑似病毒」的误报，点「信任 / 仍要运行」即可，不是病毒。
-        </p>
-      </div>
-      <div class="modal-actions">
-        <button class="btn btn-outline" id="downloadClientClose">关闭</button>
       </div>
     </div>
   </div>

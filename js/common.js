@@ -3,8 +3,9 @@
  * common.js - 公共工具模块
  * ============================================
  *
- * 注意：数据层的职责已经移交给 cloud.js（Supabase 云端存储）。
- * 这个文件只保留三个页面共用的工具函数和常量。
+ * 注意：数据层的职责已经移交给 cloud.js（自建后端，兼容 Supabase REST 风格）。
+ * 这个文件只保留各页面共用的工具函数和常量（身份配色、富文本/Markdown 安全解析、
+ * 站内/外站链接属性、Toast 提示等）。
  *
  * 登录状态（当前用户）存在 sessionStorage，属于本浏览器私有；
  * 用户、消息、管理员密钥等共享数据全部存云端，所有设备互通。
@@ -125,32 +126,99 @@ function ensureGlowAnimation(colors) {
 }
 
 /**
- * 生成自定义头像框的包裹 HTML（彩虹多色 / 修仙光效 / 单色三选一）。
+ * 自定义框的 7 种样式定义。头像框和消息气泡共用同一套：
+ *   solid   单色      —— 静态单色描边 + 光晕
+ *   rainbow 彩虹多色  —— 多色同心描边（静态）
+ *   xiuxian 修仙光效  —— 双色描边 + 光晕颜色循环（慢）
+ *   aurora  极光流动  —— 多色同心描边 + 光晕颜色循环（快）
+ *   neon    霓虹闪烁  —— 单色描边 + 明暗闪烁
+ *   fire    烈焰燃烧  —— 暖色描边 + 呼吸光晕
+ *   pulse   心跳脉冲  —— 单色描边 + 周期性放大缩小光晕
+ * 每种样式产出 { cls, style }：cls 挂到元素上，style 是注入的 CSS 变量。
+ * 头像用 .avatar-frame-wrap 包裹，气泡直接用 .custom-bubble，二者读同一批变量。
+ */
+const FRAME_STYLES = {
+  solid:   { name: '单色' },
+  rainbow: { name: '彩虹多色' },
+  xiuxian: { name: '修仙光效' },
+  aurora:  { name: '极光流动' },
+  neon:    { name: '霓虹闪烁' },
+  fire:    { name: '烈焰燃烧' },
+  pulse:   { name: '心跳脉冲' },
+};
+
+/** 判断某样式是否需要管理员配置多色数组（solid/neon/fire/pulse 用单色即可） */
+function frameStyleNeedsColors(style) {
+  return style === 'rainbow' || style === 'xiuxian' || style === 'aurora';
+}
+
+/**
+ * 解析自定义框配置 → { cls, style }，头像和气泡共用。
+ * @param {{style?:string, color:string, colors?:string[]}} custom
+ * @returns {{cls:string, style:string}}
+ */
+function frameStyleSpec(custom) {
+  const c = custom || {};
+  const color = c.color || '#e6a23c';
+  const style = FRAME_STYLES[c.style] ? c.style : 'solid';
+  const colors = (Array.isArray(c.colors) && c.colors.length >= 2)
+    ? c.colors : [color, color];
+  const glow = hexToRgba(color, 0.6);
+
+  if (style === 'rainbow') {
+    return {
+      cls: 'cfx-rainbow',
+      style: '--cfx-ring:' + frameRingShadow(colors) + ';--cfx-pad:' + (3 * colors.length + 4) + 'px;',
+    };
+  }
+  if (style === 'xiuxian' || style === 'aurora') {
+    // 修仙双色描边；极光用全部颜色的同心描边
+    const ringColors = style === 'aurora' ? colors : colors.slice(0, 2);
+    const dur = style === 'aurora'
+      ? Math.max(1.4, colors.length * 0.45) + 's'
+      : Math.max(2, colors.length * 0.8) + 's';
+    return {
+      cls: 'cfx-glow',
+      style: '--cfx-ring:' + frameRingShadow(ringColors) +
+        ';--cfx-anim:' + ensureGlowAnimation(colors) + ';--cfx-dur:' + dur +
+        ';--cfx-pad:' + (3 * ringColors.length + 4) + 'px;',
+    };
+  }
+  if (style === 'neon') {
+    return {
+      cls: 'cfx-neon',
+      style: '--cfx-color:' + color + ';--cfx-glow:' + hexToRgba(color, 0.75) + ';',
+    };
+  }
+  if (style === 'fire') {
+    return {
+      cls: 'cfx-fire',
+      style: '--cfx-color:' + color + ';--cfx-glow:' + hexToRgba(color, 0.7) + ';',
+    };
+  }
+  if (style === 'pulse') {
+    return {
+      cls: 'cfx-pulse',
+      style: '--cfx-color:' + color + ';--cfx-glow:' + glow + ';',
+    };
+  }
+  // solid 单色（默认）
+  return {
+    cls: 'cfx-solid',
+    style: '--cfx-color:' + color + ';--cfx-glow:' + glow + ';',
+  };
+}
+
+/**
+ * 生成自定义头像框的包裹 HTML。
  * @param {string} inner  - 头像内容 HTML（img 或色块 div）
  * @param {{style:string, color:string, colors?:string[]}} custom - 自定义框对象
  * @returns {string} 包裹后的头像 HTML
  */
 function customFrameWrap(inner, custom) {
   if (!custom) return inner;
-  if (custom.style === 'rainbow') {
-    const colors = (Array.isArray(custom.colors) && custom.colors.length >= 2)
-      ? custom.colors : [custom.color, custom.color];
-    const ring = frameRingShadow(colors);
-    const pad = (3 * colors.length + 4) + 'px'; // 描边最外层 3n，再留 4px 余量
-    return `<span class="avatar-frame-wrap avatar-frame-custom-ring" style="--frame-ring:${ring};--frame-pad:${pad};">${inner}</span>`;
-  }
-  if (custom.style === 'xiuxian') {
-    const colors = (Array.isArray(custom.colors) && custom.colors.length >= 2)
-      ? custom.colors : [custom.color, custom.color];
-    // 描边固定用前两个颜色（双色灵气），光晕颜色在全部 colors 间循环
-    const ringColors = colors.length >= 2 ? [colors[0], colors[1]] : [colors[0], colors[0]];
-    const ring = frameRingShadow(ringColors);
-    const animName = ensureGlowAnimation(colors);
-    const dur = Math.max(2, colors.length * 0.8) + 's';
-    return `<span class="avatar-frame-wrap avatar-frame-custom-glow" style="--frame-ring:${ring};--glow-name:${animName};--glow-duration:${dur};">${inner}</span>`;
-  }
-  // 单色（默认）
-  return `<span class="avatar-frame-wrap" style="--frame-color:${custom.color};--frame-glow:${hexToRgba(custom.color, 0.6)};">${inner}</span>`;
+  const spec = frameStyleSpec(custom);
+  return `<span class="avatar-frame-wrap ${spec.cls}" style="${spec.style}">${inner}</span>`;
 }
 
 // ====== 在线状态 ======
@@ -166,7 +234,7 @@ function isUserOnline(user) {
 // ====== HTML 转义 ======
 
 /**
- * HTML 转义，防止 XSS（原先在 chat.js / admin.js / transfer.js 各有一份，统一放这里）
+ * HTML 转义，防止 XSS（原先在 chat.js / admin.js 各有一份，统一放这里）
  */
 function escapeHtml(str) {
   if (!str) return '';
@@ -218,6 +286,20 @@ function _escapeRichChar(ch) {
 }
 
 /** 字符串整体转义（逐字符，富文本解析内部用；用数组暂存再 join，比字符串拼接快） */
+/**
+ * 生成链接的 target/rel 属性：
+ * - 站内同源链接：当前标签打开。登录态存在 sessionStorage，用 noopener 新标签打开会丢登录态，
+ *   导致群聊邀请链接 ?invite=... 被踢回登录页。
+ * - 外站链接：新标签 + noopener noreferrer，防止 opener 被篡改。
+ */
+function _linkTargetAttrs(url) {
+  try {
+    const u = new URL(url, window.location.href);
+    if (u.origin === window.location.origin) return '';
+  } catch (e) { /* 非法 URL 按外站处理 */ }
+  return ' target="_blank" rel="noopener noreferrer"';
+}
+
 function _escapeRichText(str) {
   const out = [];
   for (const c of String(str)) out.push(_escapeRichChar(c));
@@ -239,16 +321,21 @@ function parseRichContent(text, users) {
   let i = 0;
   while (i < text.length) {
     const ch = text[i];
+    // 换行：普通消息 Shift+Enter 换行要保留（HTML 默认把 \n 折叠成空格，必须显式转 <br>）
+    if (ch === '\r' || ch === '\n') {
+      html += '<br>';
+      i += (ch === '\r' && text[i + 1] === '\n') ? 2 : 1;
+      continue;
+    }
     // 链接：http:// 或 https:// 开头，到空格/换行/中文等非 ASCII 字符为止
     if ((ch === 'h' || ch === 'H') && _isUrlStart(text, i)) {
       let j = i;
       while (j < text.length && _isUrlChar(text[j])) j++;
       const url = text.slice(i, j);
       if (url) {
-        // 只允许 http(s) 协议（_isUrlStart 已保证），rel 防 window.opener 泄漏
-        html += '<a href="' + _escapeRichText(url) +
-                '" target="_blank" rel="noopener noreferrer" class="msg-link">' +
-                _escapeRichText(url) + '</a>';
+        // 只允许 http(s) 协议（_isUrlStart 已保证）；站内链接当前标签打开以保住 sessionStorage
+        html += '<a href="' + _escapeRichText(url) + '"' + _linkTargetAttrs(url) +
+                ' class="msg-link">' + _escapeRichText(url) + '</a>';
         i = j;
         continue;
       }
@@ -307,6 +394,146 @@ function parseRichContent(text, users) {
     i += 1;
   }
   return html;
+}
+
+/**
+ * Markdown 行内解析：把 markdown 标记先转成「占位符」保护起来，
+ * 剩下的纯文本交给 parseRichContent 处理 @用户名 / #悄悄话 / 自动链接，
+ * 最后把占位符还原成 HTML。这样既支持 markdown 又不破坏聊天原有语法。
+ * 所有用户输入都经过 _escapeRichText 转义，杜绝 XSS。
+ */
+function _mdInline(text, names) {
+  const tokens = [];
+  const stash = (html) => { tokens.push(html); return '\x01' + (tokens.length - 1) + '\x02'; };
+
+  // 行内代码（最高优先级，内部不再解析 markdown）
+  text = text.replace(/`([^`\n]+)`/g, (_, c) =>
+    stash('<code class="md-code-inline">' + _escapeRichText(c) + '</code>'));
+  // 图片 ![说明](http(s)://...)
+  text = text.replace(/!\[([^\]]*)\]\((https?:\/\/[^\s)]+)\)/g, (_, alt, url) =>
+    stash('<img class="chat-image md-img" src="' + _escapeRichText(url) +
+          '" alt="' + _escapeRichText(alt) + '" loading="lazy" data-img-src="' + _escapeRichText(url) + '">'));
+  // 链接 [文字](http(s)://...)
+  text = text.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, (_, label, url) =>
+    stash('<a href="' + _escapeRichText(url) + '"' + _linkTargetAttrs(url) + ' class="msg-link">' +
+          _escapeRichText(label) + '</a>'));
+  // 粗体 **x** / __x__
+  text = text.replace(/(\*\*|__)([^*\n_]+)\1/g, (_, _mark, c) =>
+    stash('<strong>' + _escapeRichText(c) + '</strong>'));
+  // 删除线 ~~x~~
+  text = text.replace(/~~([^~\n]+)~~/g, (_, c) =>
+    stash('<del>' + _escapeRichText(c) + '</del>'));
+  // 斜体 *x* / _x_（用边界断言避开粗体残留和下划线用户名）
+  text = text.replace(/(^|[^*])\*([^*\n]+)\*(?!\*)/g, (_, pre, c) =>
+    pre + stash('<em>' + _escapeRichText(c) + '</em>'));
+  text = text.replace(/(^|[^\w])_([^_\n]+)_(?!\w)/g, (_, pre, c) =>
+    pre + stash('<em>' + _escapeRichText(c) + '</em>'));
+
+  // 纯文本部分复用原有富文本解析（@ / # / 自动链接）
+  let html = parseRichContent(text, names);
+  // 还原受保护的 HTML 片段
+  return html.replace(/\x01(\d+)\x02/g, (_, i) => tokens[Number(i)] || '');
+}
+
+/**
+ * 轻量 Markdown 渲染（聊天专用子集，安全版）
+ * 支持：# 标题、**粗体**、*斜体*、~~删除线~~、`行内代码`、```代码块```、
+ *       > 引用、- / * / + 无序列表、1. 有序列表、--- 分割线、
+ *       [文字](url)、![图片](url)、自动 @ / #悄悄话 / 网址。
+ * @param {string} text  - Markdown 原文
+ * @param {Array|Set} users - 用户列表或用户名 Set
+ * @returns {string} 可直接插入 DOM 的 HTML
+ */
+function parseMarkdown(text, users) {
+  const names = users instanceof Set ? users : new Set((users || []).map(u => u.username));
+  const lines = String(text || '').replace(/\r\n?/g, '\n').split('\n');
+  const out = [];
+  let inCode = false, codeLang = '', codeBuf = [];
+  let listType = null;
+  let paraLines = []; // 连续的普通行攒成一段，用 <br> 换行（比每行一个 p 更紧凑）
+  const flushPara = () => {
+    if (paraLines.length) {
+      out.push('<p class="md-p">' + paraLines.map(l => _mdInline(l, names)).join('<br>') + '</p>');
+      paraLines = [];
+    }
+  };
+  const closeList = () => {
+    flushPara();
+    if (listType) { out.push('</' + listType + '>'); listType = null; }
+  };
+
+  for (const line of lines) {
+    // 代码块围栏 ```
+    if (/^\s*```/.test(line)) {
+      if (!inCode) {
+        closeList();
+        inCode = true;
+        codeLang = line.trim().slice(3).trim();
+        codeBuf = [];
+      } else {
+        out.push('<pre class="md-code">' +
+          (codeLang ? '<span class="md-code-lang">' + _escapeRichText(codeLang) + '</span>' : '') +
+          '<code>' + _escapeRichText(codeBuf.join('\n')) + '</code></pre>');
+        inCode = false; codeBuf = []; codeLang = '';
+      }
+      continue;
+    }
+    if (inCode) { codeBuf.push(line); continue; }
+
+    // 空行
+    if (!line.trim()) { closeList(); continue; }
+
+    // 分割线 --- / *** / ___
+    if (/^\s*(?:-{3,}|\*{3,}|_{3,})\s*$/.test(line)) {
+      closeList(); out.push('<hr class="md-hr">'); continue;
+    }
+
+    // 标题 # ~ ######
+    const h = line.match(/^\s*(#{1,6})\s+(.+)$/);
+    if (h) {
+      closeList();
+      const lv = Math.min(h[1].length, 6);
+      out.push('<h' + lv + ' class="md-h">' + _mdInline(h[2], names) + '</h' + lv + '>');
+      continue;
+    }
+
+    // 引用 > xxx
+    const q = line.match(/^\s*>\s?(.*)$/);
+    if (q) {
+      closeList();
+      out.push('<blockquote class="md-quote">' + _mdInline(q[1], names) + '</blockquote>');
+      continue;
+    }
+
+    // 无序列表 - / * / +
+    const ul = line.match(/^\s*[-*+]\s+(.+)$/);
+    if (ul) {
+      if (listType !== 'ul') { closeList(); out.push('<ul class="md-list">'); listType = 'ul'; }
+      out.push('<li>' + _mdInline(ul[1], names) + '</li>');
+      continue;
+    }
+
+    // 有序列表 1. / 2)
+    const ol = line.match(/^\s*\d+[.)]\s+(.+)$/);
+    if (ol) {
+      if (listType !== 'ol') { closeList(); out.push('<ol class="md-list">'); listType = 'ol'; }
+      out.push('<li>' + _mdInline(ol[1], names) + '</li>');
+      continue;
+    }
+
+    // 普通行：攒到同段，连续行之间用 <br> 换行（更贴合聊天习惯）
+    // 若前面是列表，先闭合列表，否则这段会被塞进 <ul> 里
+    if (listType) closeList();
+    paraLines.push(line);
+  }
+
+  // 收尾：把最后一段、未闭合的代码块和列表都 flush 掉
+  flushPara();
+  if (inCode) {
+    out.push('<pre class="md-code"><code>' + _escapeRichText(codeBuf.join('\n')) + '</code></pre>');
+  }
+  closeList();
+  return out.join('');
 }
 
 /**

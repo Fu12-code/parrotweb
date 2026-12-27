@@ -1,34 +1,38 @@
 /**
  * ============================================
- * cloud.js - Supabase 云端数据层
+ * cloud.js - 自建后端数据层（兼容 Supabase REST 风格）
  * ============================================
  *
- * 通过 Supabase 的 PostgREST HTTP API 读写云端 PostgreSQL 数据库，
- * 不依赖任何 SDK，只用浏览器自带的 fetch。
- * 数据存在云端，所有设备访问同一份数据，实现真正的多人聊天。
+ * 后端 = 阿里云 Ubuntu + PostgreSQL 16 + PostgREST 16 + storage-server.js + api-server.js。
+ * 只用浏览器自带的 fetch，不依赖任何 SDK；所有设备访问同一份云端数据。
+ * 接口与 Supabase 兼容（详见《自建服务器部署说明.md》）：
+ *   - 读：GET /rest/v1/{table}?...（anon 角色只有 SELECT 权限）
+ *   - 写：POST /api/write（带 X-Write-Key，服务端校验密钥、白名单与参数化 SQL）
+ *   - 文件：/storage/v1/object/{bucket}/{path}（自建文件服务）
+ *   - 业务端点：/api/login、/api/sign_in、/api/game_state、/api/claim_game、
+ *     /api/redpacket_send、/api/redpacket_claim、/api/task_state、/api/claim_task、
+ *     /api/update_password；签到、禁言、违禁词处罚等也在写代理内由服务端权威判定
  *
- * 认证方式（很简单）：
- *   每个请求带两个头：apikey 和 Authorization，值都是 anon key。
- *   anon key 在 Supabase 项目创建时就生成好，长期有效，无需登录换 token。
+ * 认证方式：
+ *   读请求带 apikey 占位（parakeet-self-hosted）；
+ *   写请求额外带 X-Write-Key（见 js/config.js，前端可见，仅挡随手 curl 的陌生人）。
+ *   当前站点为纯 HTTP + IP，无用户级鉴权，真正的登录态只存 sessionStorage。
  *
- * 云端数据结构（PostgreSQL 表，用《Supabase接入指南.md》里的 SQL 创建）：
- *
- * 1. users（用户表）
- *    id(uuid) / username / password(SHA-256 哈希) / avatar
- *    is_admin(bool) / banned(bool) / mute_until(bigint) / created_at(bigint)
- *
- * 2. messages（消息表）
- *    id(uuid) / chat_id / sender_id / sender_name / sender_avatar
- *    content / type / created_at(timestamptz 默认 now())
- *
- * 3. config（配置表，存管理员密钥）
- *    id(uuid) / key / value
+ * 云端主要数据表：
+ *   users            id / username / password(SHA-256) / avatar / role / is_admin /
+ *                    banned / mute_until / coins / bio / avatar_frame / owned_frames /
+ *                    bubble_frame / owned_bubbles / stock_count / last_seen_at / created_at
+ *   messages         id / chat_id / sender_id / sender_name / sender_avatar /
+ *                    content / type / visible_to / created_at
+ *   groups / group_members   群聊与成员关系
+ *   tickets          更新建议（采纳 +10 金币）
+ *   register_requests        注册审批
+ *   config           键值配置（管理员密钥、头像框价格 frame_prices、股票、任务等）
+ *   file_channels    文件互传 5 通道的元信息
  *
  * REST API 用法（PostgREST 风格）：
  *   查询   GET    /rest/v1/users?username=eq.张三
- *   新增   POST   /rest/v1/users         （body 是 JSON）
- *   修改   PATCH  /rest/v1/users?id=eq.xxx
- *   删除   DELETE /rest/v1/messages?id=eq.xxx
+ *   增改删 统一经 MF.request → /api/write，不直接打 PostgREST
  */
 
 // 默认管理员密钥（云端没有记录时使用，首次修改密钥后存入云端）
@@ -39,16 +43,18 @@ function getMaxMessages(chatId) {
   return chatId === 'all' ? 500 : 100;
 }
 
-// ====== 图片消息配置 ======
-// 聊天里可以发图片消息，单张 1MB 以内；图片数量不限制（受文字消息条数裁剪约束）
-const VIDEO_MAX_SIZE=1*1024*1024+1000;
+// ====== 聊天媒体配置 ======
+// 图片 / 视频 / 语音音频 / 文件均限 1MB 以内；统一存 avatars 桶的子目录
+const VIDEO_MAX_SIZE = 1 * 1024 * 1024;      // 单个视频 1MB 以内
 const IMAGE_MAX_SIZE = 1 * 1024 * 1024;      // 单张图片 1MB 以内
-const IMAGE_BUCKET = 'avatars';              // 图片存 avatars 桶的 chat-images/ 子目录
+const AUDIO_MAX_SIZE = 1 * 1024 * 1024;      // 单段语音/音频 1MB 以内
+const FILE_MAX_SIZE = 1 * 1024 * 1024;       // 聊天文件 1MB 以内（HTML/MD 在聊天内预览）
+const IMAGE_BUCKET = 'avatars';              // 图片/视频/音频/文件所在桶
 
 // ====== 文件互传配置 ======
 // 5 个通道，每个放一个文件（≤20MB），设密码保护。
 // 下载后通道自动清空；3 天未领取自动清除；管理员可手动清空。
-// 文件本身存在 Supabase Storage（二进制，不走 JSON），数据库只存元信息。
+// 文件二进制存自建文件服务的 file-transfer 桶，数据库只存元信息。
 const MAX_FILE_SIZE = 20 * 1024 * 1024;     // 20MB
 const FILE_EXPIRE_MS = 3 * 24 * 60 * 60 * 1000; // 3 天
 const FILE_BUCKET = 'file-transfer';
@@ -87,7 +93,7 @@ const STOCK_WAVE_STEP = 1.5;    // 每日最大波动幅度
 
 // ====== 群聊 ======
 const GROUP_MAX_PER_USER = 3;   // 每人最多创建 3 个群聊
-const GROUP_MAX_MEMBERS = 20;   // 每个群最多 30 人（班级规模）
+const GROUP_MAX_MEMBERS = 20;   // 每个群最多 20 人（班级规模）
 // 可购买的头像框列表（id 决定渲染样式，颜色写在 CSS 的 .avatar-frame-* 里）
 const FRAME_ITEMS = [
   { id: 'gold',   name: '金框' },
@@ -99,9 +105,18 @@ const FRAME_ITEMS = [
   { id: 'xiuxian', name: '修仙框' },
 ];
 
-// ====== 违禁词过滤 ======
+// 任务列表（展示文案；完成条件与奖励由服务端 api-server.js 权威判定）
+// 奖励是管理员已上架的自定义头像框「新年到」（c_mxyruvinptoy，价格 -1，只能任务解锁）
+const TASK_ITEMS = [
+  { id: 'newyear', icon: '新', title: '新年红包', desc: '发出一个大于 20 金币的红包，并被 5 个人抢到', reward: 'c_mxyruvinptoy' },
+];
 
-// 违禁词列表（想增删词，直接改这个数组即可）
+// ====== 违禁词过滤 ======
+// 注意：实际过滤与「自动禁言 5 分钟」由服务端 .workbuddy/deploy/api-server.js 权威执行，
+// 下面的词表保留作参考/兼容；增删违禁词时请同步修改服务端 BANNED_WORDS。
+
+// 违禁词列表（仅作参考/兼容；实际拦截与自动禁言由服务端 api-server.js 的 BANNED_WORDS 执行）
+// 增删违禁词时请同时修改服务端词表，两边保持一致。
 // 注意：字母词选的是正常英文里几乎不会出现的组合，避免误伤普通单词
 const BANNED_WORDS = [
   // 骂人常用词
@@ -110,12 +125,12 @@ const BANNED_WORDS = [
   // 字母缩写
   'cnm', 'nmsl', 'wcnm', 'mdzz', 'ntm', 'tm的',
   // 数字梗（注意：纯数字容易误伤，比如"考了78分"也会被替换）
-   '浮木', 'fuck','sb',
+   '浮木', 'fuck','sb','gay'
   // 注意：不加 'sb'（误伤 USB）、不加 'cb'（误伤正常词）、不加 '操'（误伤"操作/操场/体操"等）
 ];
 
-// 战场诗句库：消息命中违禁词时，整条替换成随机一句
-// （用古诗替换骂人话——想骂人？先背诗）
+// 战场诗句库：早期命中违禁词时会把消息整条替换成随机一句古诗；
+// 现在改为服务端直接拦截并自动禁言 5 分钟，前端不再替换，这里仅作兼容保留。
 const BATTLE_POEMS = [
   '醉卧沙场君莫笑，古来征战几人回',
   '黄沙百战穿金甲，不破楼兰终不还',
@@ -147,7 +162,7 @@ function hasBannedWord(text) {
   return BANNED_WORDS_LOWER.some(w => lower.includes(w));
 }
 
-/** 从诗句库里随机取一句战场诗 */
+/** 从诗句库里随机取一句战场诗（兼容保留，当前发送流程不调用） */
 function randomBattlePoem() {
   return BATTLE_POEMS[Math.floor(Math.random() * BATTLE_POEMS.length)];
 }
@@ -189,7 +204,7 @@ const REST_HEADERS = (typeof CLOUD_CONFIG !== 'undefined' && CLOUD_CONFIG.SUPABA
 
 const MF = {
   /**
-   * 发起 Supabase PostgREST API 请求
+   * 发起自建后端 PostgREST 风格请求
    * @param {string} method - GET / POST / PATCH / DELETE
    * @param {string} table  - 表名，如 users / messages / config
    * @param {string} [query] - 过滤/排序参数，如 "username=eq.张三&limit=1"
@@ -197,7 +212,7 @@ const MF = {
    * @returns {Promise<Array>} 受影响/查询到的行
    */
   async request(method, table, query, data) {
-    // 写操作（POST/PATCH/DELETE）走服务端 /api/write（安全加固）：
+    // 写操作（POST/PATCH/DELETE）统一走服务端 /api/write：
     // 数据库 anon 角色已无写权限，必须经 api-server 校验密钥 + 参数化 SQL 才能写。
     if (method === 'POST' || method === 'PATCH' || method === 'DELETE') {
       return await this._write(method, table, query, data);
@@ -596,6 +611,44 @@ const CloudDB = {
   },
 
   /**
+   * 管理员直接新建用户（绕过注册审批，供管理终端 adduser 命令使用）
+   * 密码走 SHA-256，字段与 approveRegister 建出来的账号保持一致。
+   * @param {string} username 用户名 2~12 字
+   * @param {string} password 明文密码（内部哈希，至少 4 位）
+   * @param {string} role 身份，默认 user
+   * @returns {{ok:boolean, msg?:string, user?:object}}
+   */
+  async adminCreateUser(username, password, role = 'user') {
+    username = String(username || '').trim();
+    if (username.length < 2 || username.length > 12) return { ok: false, msg: '用户名需 2~12 个字' };
+    if (!password || String(password).length < 4) return { ok: false, msg: '密码至少 4 位' };
+    if (!USER_ROLES[role]) return { ok: false, msg: '未知身份：' + role + '（可用 user/developer/admin/super_admin）' };
+
+    // 查重
+    const dup = await MF.request(
+      'GET', 'users', 'username=eq.' + encodeURIComponent(username) + '&select=id&limit=1'
+    );
+    if (dup.length > 0) return { ok: false, msg: '用户名已存在' };
+
+    const user = {
+      username,
+      password: await sha256(String(password)),
+      avatar: AVATAR_COLORS[Math.floor(Math.random() * AVATAR_COLORS.length)],
+      role,
+      is_admin: role === 'admin' || role === 'super_admin',
+      banned: false,
+      mute_until: null,
+      last_seen_at: 0,
+      created_at: Date.now(),
+      coins: REGISTER_INIT_COINS,
+      bio: '',
+    };
+    const rows = await this._insertUser(user);
+    const created = (rows && rows[0]) ? this._mapUser(rows[0]) : null;
+    return { ok: true, user: created };
+  },
+
+  /**
    * 拒绝注册申请：直接删除该申请，不创建账号
    * @param {string} requestId
    */
@@ -859,17 +912,14 @@ const CloudDB = {
    * @param {string} chatId
    * @param {object} sender - 发送者（当前用户对象，含 id/username/avatar）
    * @param {string} content
-   * @param {string} type - "text" | "broadcast"
+   * @param {string} type - "text" | "broadcast" | "image" | "video" | "audio" | "bilibili" | "file"
    * @param {string} [visibleTo] - 定向悄悄话的目标用户 id；不传 = 所有人可见
    */
   async addMessage(chatId, sender, content, type = 'text', visibleTo = '') {
-    // 图片/视频/B站播放器消息 content 是 URL，不截断；文字消息限 200 字（兜底，前端也会检查）
-    if (type !== 'image' && type !== 'video' && type !== 'bilibili') {
+    // 图片/视频/音频/B站/文件消息 content 是 URL 或文件元信息 JSON，不截断；文字消息限 200 字
+    // 违禁词不在前端偷偷替换成诗句：原文提交给服务端权威判定，命中则拒绝发送并自动禁言 5 分钟
+    if (type !== 'image' && type !== 'video' && type !== 'audio' && type !== 'bilibili' && type !== 'file') {
       content = String(content).slice(0, 200);
-      // 兜底过滤：即使调用方忘了检测，违禁词也进不了数据库
-      if (type !== 'system' && hasBannedWord(content)) {
-        content = randomBattlePoem();
-      }
     } else {
       content = String(content || '');
     }
@@ -1021,6 +1071,53 @@ const CloudDB = {
   },
 
   /**
+   * 发红包：服务端事务原子扣款 + 插入红包消息（防并发超扣 / 伪造发送者）。
+   * @param {string} chatId
+   * @param {object} sender - 当前用户（只用 id，用户名/头像由服务端查库）
+   * @param {{total:number, count:number, mode:'lucky'|'equal', wish:string}} payload
+   * @returns {Promise<{ok:boolean, msg?:string, coins?:number, message?:object}>}
+   */
+  async addRedpacket(chatId, sender, payload) {
+    try {
+      const res = await MF._api('/api/redpacket_send', {
+        chatId,
+        senderId: sender.id,
+        total: Number(payload.total),
+        count: Number(payload.count),
+        mode: payload.mode,
+        wish: payload.wish,
+      });
+      if (!res.ok) return { ok: false, msg: res.msg };
+      // 服务端返回的消息已是 camelCase，无需再 _mapMessage
+      this._trimMessages(chatId).catch(() => {});
+      return { ok: true, coins: res.coins, message: res.msg };
+    } catch (e) {
+      return { ok: false, msg: e.message || '发红包失败' };
+    }
+  },
+
+  /**
+   * 领红包：服务端行锁 + 事务完成判重 / 算份额 / 加金币，前端只读结果。
+   * @param {string} messageId - 红包消息 id
+   * @param {object} user - 当前用户（只用 id）
+   * @returns {Promise<{ok:boolean, msg?:string, amount?:number, coins?:number, data?:object}>}
+   */
+  async claimRedpacket(messageId, user) {
+    try {
+      const res = await MF._api('/api/redpacket_claim', { messageId, userId: user.id });
+      return {
+        ok: !!res.ok,
+        msg: res.msg,
+        amount: res.amount,
+        coins: res.coins,
+        data: res.data,
+      };
+    } catch (e) {
+      return { ok: false, msg: e.message || '领取失败' };
+    }
+  },
+
+  /**
    * 每日签到：同一天只能签一次，签成功 +2 金币。
    * （修复：日期去重改到服务端，用服务器时间判断，
    *   防止改本地系统时间刷签到金币。）
@@ -1114,8 +1211,12 @@ const CloudDB = {
         );
         return { ok: true, coins: cur, frame: itemId, alreadyOwned: true };
       }
-      if (cur < FRAME_PRICE) return { ok: false, msg: '金币不足，需要 ' + FRAME_PRICE + ' 金币' };
-      const newCoins = cur - FRAME_PRICE;
+      // 按管理员设置的单独价格扣款（-1 不可购买，0 免费，未设置按默认价）
+      const priceMap = await this.getFramePrices();
+      const price = Object.prototype.hasOwnProperty.call(priceMap, itemId) ? priceMap[itemId] : FRAME_PRICE;
+      if (price === -1) return { ok: false, msg: '该头像框暂不可购买' };
+      if (cur < price) return { ok: false, msg: '金币不足，需要 ' + price + ' 金币' };
+      const newCoins = cur - price;
       owned.push(itemId);
       await MF.request('PATCH', 'users',
         'id=eq.' + encodeURIComponent(userId),
@@ -1222,26 +1323,193 @@ const CloudDB = {
     }
   },
 
+  // ---------- 个人链接夹（每个用户一份，存 config 表 key=links_<userId>） ----------
+
+  /** 链接夹的最大条数 */
+  USER_LINKS_MAX: 100,
+
+  /** 校验并规范化网址：只允许 http / https，拒绝 javascript: / data: 等危险协议 */
+  _normalizeLinkUrl(raw) {
+    let url = String(raw || '').trim();
+    if (!url || url.length > 500) return '';
+    if (!/^https?:\/\//i.test(url)) {
+      // 写了别的协议头（javascript: / data: 等）直接拒绝；没写协议就补 https://
+      if (/^[a-z][a-z0-9+.-]*:/i.test(url)) return '';
+      url = 'https://' + url;
+    }
+    try {
+      const u = new URL(url);
+      if ((u.protocol !== 'http:' && u.protocol !== 'https:') || !u.hostname) return '';
+      return u.href;
+    } catch (e) {
+      return '';
+    }
+  },
+
+  /** config 表里某个用户的链接夹 key */
+  _linkConfigKey(userId) {
+    return 'links_' + String(userId || '').trim();
+  },
+
+  /**
+   * 读取某个用户的链接夹
+   * @returns {Promise<Array<{id:string,title:string,url:string,createdAt:number}>>}
+   */
+  async getUserLinks(userId) {
+    const key = this._linkConfigKey(userId);
+    if (key === 'links_') return [];
+    try {
+      const rows = await MF.request('GET', 'config', 'key=eq.' + encodeURIComponent(key) + '&limit=1');
+      const raw = rows[0] && rows[0].value;
+      if (!raw) return [];
+      const arr = JSON.parse(raw);
+      if (!Array.isArray(arr)) return [];
+      return arr.filter(x => x && typeof x === 'object' && this._normalizeLinkUrl(x.url))
+        .slice(0, this.USER_LINKS_MAX)
+        .map(x => ({
+          id: String(x.id || '').slice(0, 40),
+          title: String(x.title || '').trim().slice(0, 40) || this._linkHost(x.url),
+          url: this._normalizeLinkUrl(x.url),
+          createdAt: Number(x.createdAt) || Date.now(),
+        }));
+    } catch (e) {
+      return [];
+    }
+  },
+
+  /** 从网址里取出域名，用于默认标题 / 显示来源 */
+  _linkHost(url) {
+    try { return new URL(url).hostname.replace(/^www\./, ''); }
+    catch (e) { return '链接'; }
+  },
+
+  /** 整体覆盖写入某个用户的链接夹 */
+  async saveUserLinks(userId, list) {
+    const key = this._linkConfigKey(userId);
+    if (key === 'links_') return { ok: false, msg: '缺少用户 id' };
+    if (!Array.isArray(list)) return { ok: false, msg: '链接列表格式错误' };
+    const clean = list.slice(0, this.USER_LINKS_MAX).map(x => ({
+      id: String(x.id || '').slice(0, 40),
+      title: String(x.title || '').trim().slice(0, 40) || this._linkHost(x.url),
+      url: this._normalizeLinkUrl(x.url),
+      createdAt: Number(x.createdAt) || Date.now(),
+    })).filter(x => x.id && x.url);
+    const val = JSON.stringify(clean);
+    const rows = await MF.request('GET', 'config', 'key=eq.' + encodeURIComponent(key) + '&limit=1');
+    if (rows.length > 0) {
+      await MF.request('PATCH', 'config', 'key=eq.' + encodeURIComponent(key), { value: val });
+    } else {
+      await MF.request('POST', 'config', undefined, { key, value: val });
+    }
+    return { ok: true, list: clean };
+  },
+
+  /** 添加一个链接（返回最新的完整列表） */
+  async addUserLink(userId, title, url) {
+    const normUrl = this._normalizeLinkUrl(url);
+    if (!normUrl) return { ok: false, msg: '请填写有效的 http / https 网址' };
+    const name = String(title || '').trim().slice(0, 40) || this._linkHost(normUrl);
+    const list = await this.getUserLinks(userId);
+    if (list.length >= this.USER_LINKS_MAX) {
+      return { ok: false, msg: '链接夹最多放 ' + this.USER_LINKS_MAX + ' 条' };
+    }
+    list.unshift({
+      id: 'lk_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8),
+      title: name,
+      url: normUrl,
+      createdAt: Date.now(),
+    });
+    return await this.saveUserLinks(userId, list);
+  },
+
+  /** 修改一个链接 */
+  async updateUserLink(userId, id, title, url) {
+    const normUrl = this._normalizeLinkUrl(url);
+    if (!normUrl) return { ok: false, msg: '请填写有效的 http / https 网址' };
+    const name = String(title || '').trim().slice(0, 40) || this._linkHost(normUrl);
+    const list = await this.getUserLinks(userId);
+    const item = list.find(x => x.id === id);
+    if (!item) return { ok: false, msg: '找不到这个链接' };
+    item.title = name;
+    item.url = normUrl;
+    return await this.saveUserLinks(userId, list);
+  },
+
+  /** 删除一个链接 */
+  async removeUserLink(userId, id) {
+    const list = await this.getUserLinks(userId);
+    const next = list.filter(x => x.id !== id);
+    if (next.length === list.length) return { ok: false, msg: '找不到这个链接' };
+    return await this.saveUserLinks(userId, next);
+  },
+
+  /**
+   * 读取每个头像框的单独价格（config 表 key=frame_prices，JSON 对象 { frameId: price }）。
+   * 未配置的框按默认 FRAME_PRICE；-1 表示不可购买；0 表示免费。
+   * @returns {Promise<Object<string, number>>}
+   */
+  async getFramePrices() {
+    try {
+      const rows = await MF.request('GET', 'config', 'key=eq.frame_prices&limit=1');
+      const raw = rows[0] && rows[0].value;
+      if (!raw) return {};
+      const obj = JSON.parse(raw);
+      if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return {};
+      const out = {};
+      for (const k of Object.keys(obj)) {
+        const p = Number(obj[k]);
+        if (k && Number.isInteger(p) && p >= -1 && p <= 99999) out[k] = p;
+      }
+      return out;
+    } catch (e) {
+      return {};
+    }
+  },
+
+  /**
+   * 设置单个头像框价格（仅管理员调用；-1 不可购买，0 免费）
+   * @param {string} id    - 头像框 id（FRAME_ITEMS 内置 id 或 c_ 开头的自定义 id）
+   * @param {number} price - 价格：-1 或 0~99999 的整数
+   */
+  async setFramePrice(id, price) {
+    const fid = String(id || '').trim();
+    const p = Number(price);
+    if (!fid) return { ok: false, msg: '缺少头像框 id' };
+    if (!Number.isInteger(p) || p < -1 || p > 99999) {
+      return { ok: false, msg: '价格须为 -1 或 0~99999 的整数' };
+    }
+    const prices = await this.getFramePrices();
+    prices[fid] = p;
+    const val = JSON.stringify(prices);
+    const rows = await MF.request('GET', 'config', 'key=eq.frame_prices&limit=1');
+    if (rows.length > 0) {
+      await MF.request('PATCH', 'config', 'key=eq.frame_prices', { value: val });
+    } else {
+      await MF.request('POST', 'config', undefined, { key: 'frame_prices', value: val });
+    }
+    return { ok: true, id: fid, price: p };
+  },
+
   /**
    * 上架一个自定义框（仅管理员调用，前端会校验身份）。
    * @param {{name:string, type:'avatar'|'bubble', color:string, style?:string, colors?:string[]}} spec
-   *   - style 仅头像框(type='avatar')生效：'solid'=单色描边（默认）| 'rainbow'=彩虹多色 | 'xiuxian'=修仙光效
-   *   - colors：rainbow/xiuxian 用的颜色数组（2~6 个 #RRGGBB）
+   *   - style：solid/rainbow/xiuxian/aurora/neon/fire/pulse（头像框和消息框都支持全部样式）
+   *   - colors：rainbow/xiuxian/aurora 用的颜色数组（2~6 个 #RRGGBB）
    * @returns {Promise<{ok:boolean, msg?:string, item?:object}>}
    */
   async addCustomFrame(spec) {
     const name = String(spec.name || '').trim().slice(0, 12);
     const type = spec.type === 'bubble' ? 'bubble' : 'avatar';
     const color = String(spec.color || '').trim();
-    // 样式：仅头像框支持「多色/光效」，消息框固定单色
-    const style = (type === 'avatar' && (spec.style === 'rainbow' || spec.style === 'xiuxian'))
-      ? spec.style : 'solid';
+    // 样式白名单与 common.js 的 FRAME_STYLES 保持一致；头像框和消息框都可用全部样式
+    const ALLOWED_STYLES = ['solid', 'rainbow', 'xiuxian', 'aurora', 'neon', 'fire', 'pulse'];
+    const style = ALLOWED_STYLES.indexOf(spec.style) >= 0 ? spec.style : 'solid';
     if (!name) return { ok: false, msg: '请填写框的名字' };
     if (!/^#[0-9a-fA-F]{6}$/.test(color)) return { ok: false, msg: '颜色格式不正确' };
 
-    // 校验多色数组（rainbow/xiuxian 需要 2~6 个合法颜色）
+    // 校验多色数组（rainbow/xiuxian/aurora 需要 2~6 个合法颜色）
     let colors = [];
-    if (style === 'rainbow' || style === 'xiuxian') {
+    if (style === 'rainbow' || style === 'xiuxian' || style === 'aurora') {
       colors = (Array.isArray(spec.colors) ? spec.colors : [])
         .map(c => String(c || '').trim())
         .filter(c => /^#[0-9a-fA-F]{6}$/.test(c));
@@ -1270,6 +1538,19 @@ const CloudDB = {
     if (next.length === list.length) return { ok: false, msg: '框不存在' };
     await this._saveCustomFrames(next);
     return { ok: true };
+  },
+
+  /**
+   * 查询任务状态（服务端按真实数据判定，防伪造进度）
+   * @returns {Promise<{tasks: Object<string, {done:boolean, claimed:boolean}>}>}
+   */
+  async getTaskState(userId) {
+    return MF._api('/api/task_state', { userId });
+  },
+
+  /** 领取任务奖励的限定头像框（服务端原子判重 + 条件校验） */
+  async claimTask(userId, taskId) {
+    return MF._api('/api/claim_task', { userId, taskId });
   },
 
   // ---------- 股票 ----------
@@ -1411,16 +1692,20 @@ const CloudDB = {
   },
 
   /**
-   * 提交一条工单（更新建议）
+   * 提交一条工单（更新建议，可附带一张已上传的图片）
+   * 图片 URL 以独立一行追加在 content 末尾，渲染时识别成本站图片显示，无需改表。
    * @param {object} author - 当前用户对象（含 id/username）
-   * @param {string} content
+   * @param {string} content - 文字正文（≤400 字）
+   * @param {string} imageUrl - 可选的本站图片 URL
    */
-  async addTicket(author, content) {
+  async addTicket(author, content, imageUrl) {
     content = String(content || '').trim();
-    if (!content) throw new Error('工单内容不能为空');
     if (content.length > TICKET_MAX_LEN) throw new Error('工单最多 400 字');
+    const img = String(imageUrl || '').trim();
+    const finalContent = img ? (content ? content + '\n' + img : img) : content;
+    if (!finalContent) throw new Error('请写下建议或附带图片');
     const rows = await MF.request('POST', 'tickets', undefined, {
-      content,
+      content: finalContent,
       author_id: author.id,
       author_name: author.username,
       status: 'pending',
@@ -1610,7 +1895,7 @@ const CloudDB = {
 
   /**
    * 上传头像：
-   * 图片存 Supabase Storage 的 avatars 桶，路径 = avatars/{userId}.{ext}（同用户覆盖），
+   * 图片存自建文件服务的 avatars 桶，路径 = avatars/{userId}.{ext}（同用户覆盖），
    * 再把公开 URL 写进 users.avatar_url。全班级拉用户列表时就能看到这张图。
    * @param {string} userId - 用户 ID
    * @param {File}   file   - 图片文件
@@ -1792,6 +2077,95 @@ const CloudDB = {
     return url;
   },
 
+  /**
+   * 上传聊天语音/音频：
+   * 存 avatars 桶的 chat-audio/ 子目录，返回公开 URL（作为 audio 消息的 content）。
+   * 支持本地音频文件与 MediaRecorder 录出的 Blob（mime 形如 audio/webm;codecs=opus）。
+   * @param {Blob|File} file - 音频文件 or 录音 Blob（≤1MB）
+   * @returns {Promise<string>} 音频公开 URL
+   */
+  async uploadChatAudio(file) {
+    if (!file) throw new Error('没有音频文件');
+    if (file.size > AUDIO_MAX_SIZE) {
+      throw new Error('语音/音频不能超过 1MB');
+    }
+    const mime = String(file.type || '').toLowerCase();
+    const nameExt = (file.name ? String(file.name).split('.').pop() : '').toLowerCase();
+    const mimeExtMap = {
+      'audio/mpeg': 'mp3', 'audio/mp3': 'mp3',
+      'audio/wav': 'wav', 'audio/wave': 'wav', 'audio/x-wav': 'wav',
+      'audio/ogg': 'ogg', 'application/ogg': 'ogg',
+      'audio/webm': 'webm',
+      'audio/mp4': 'm4a', 'audio/x-m4a': 'm4a', 'audio/aac': 'm4a',
+      'audio/flac': 'flac', 'audio/x-flac': 'flac',
+    };
+    // 主用 MIME 判断，Blob 无 type 时回退文件名扩展名
+    let ext = mime.split(';')[0].trim() in mimeExtMap ? mimeExtMap[mime.split(';')[0].trim()] : '';
+    if (!ext) {
+      const allowedExt = ['mp3', 'wav', 'ogg', 'oga', 'opus', 'm4a', 'aac', 'flac', 'webm'];
+      if (allowedExt.includes(nameExt)) ext = nameExt === 'oga' || nameExt === 'opus' ? 'ogg' : nameExt;
+    }
+    if (!ext) throw new Error('只能上传音频文件（mp3 / wav / m4a / ogg / webm / flac）');
+
+    const token = Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+    const path = 'chat-audio/' + token + '.' + ext;
+    const url = SUPABASE_BASE + '/storage/v1/object/' + IMAGE_BUCKET + '/' + path;
+    const contentType = file.type || (ext === 'mp3' ? 'audio/mpeg' : 'audio/' + ext);
+    const headers = {
+      'Authorization': 'Bearer ' + CLOUD_CONFIG.SUPABASE_ANON_KEY,
+      'apikey': CLOUD_CONFIG.SUPABASE_ANON_KEY,
+      'Content-Type': contentType,
+    };
+
+    const res = await fetch(url, { method: 'POST', headers, body: file });
+    if (!res.ok) {
+      throw new Error('音频上传失败 (' + res.status + ')');
+    }
+    return url;
+  },
+
+  /**
+   * 上传聊天文件（≤1MB，存 avatars/chat-files/；html/md 在聊天内直接渲染）
+   * @param {File} file
+   * @returns {Promise<{url:string, name:string, size:number, ext:string}>}
+   */
+  async uploadChatFile(file) {
+    if (!file) throw new Error('没有选择文件');
+    if (file.size > FILE_MAX_SIZE) throw new Error('文件不能超过 1MB');
+    const name = String(file.name || '未命名文件').slice(0, 80);
+    const ext = name.includes('.') ? name.split('.').pop().toLowerCase() : '';
+    // 允许的扩展名白名单：文本 / 代码 / 文档 / 压缩包 / 图片（html、md 会自动预览）
+    const allowed = new Set([
+      'html', 'htm', 'md', 'markdown', 'txt', 'json', 'csv', 'xml', 'css', 'js', 'ts', 'jsx', 'tsx',
+      'py', 'cpp', 'c', 'h', 'hpp', 'java', 'go', 'rs', 'sql', 'sh', 'ini', 'yaml', 'yml',
+      'pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'zip', 'rar', '7z', 'tar', 'gz',
+      'png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'svg', 'ico',
+    ]);
+    if (!allowed.has(ext)) throw new Error('不支持的文件类型：.' + (ext || '未知'));
+
+    const token = Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+    const path = 'chat-files/' + token + '.' + ext;
+    const url = SUPABASE_BASE + '/storage/v1/object/' + IMAGE_BUCKET + '/' + path;
+    const mimeMap = {
+      html: 'text/html; charset=utf-8', htm: 'text/html; charset=utf-8',
+      md: 'text/markdown; charset=utf-8', markdown: 'text/markdown; charset=utf-8',
+      txt: 'text/plain; charset=utf-8', json: 'application/json; charset=utf-8',
+      csv: 'text/csv; charset=utf-8', xml: 'application/xml; charset=utf-8',
+      css: 'text/css; charset=utf-8', js: 'text/javascript; charset=utf-8',
+      svg: 'image/svg+xml', pdf: 'application/pdf',
+      zip: 'application/zip', '7z': 'application/x-7z-compressed', rar: 'application/x-rar-compressed',
+    };
+    const contentType = mimeMap[ext] || file.type || 'application/octet-stream';
+    const headers = {
+      'Authorization': 'Bearer ' + CLOUD_CONFIG.SUPABASE_ANON_KEY,
+      'apikey': CLOUD_CONFIG.SUPABASE_ANON_KEY,
+      'Content-Type': contentType,
+    };
+    const res = await fetch(url, { method: 'POST', headers, body: file });
+    if (!res.ok) throw new Error('文件上传失败 (' + res.status + ')');
+    return { url, name, size: file.size, ext };
+  },
+
   async banUser(userId) {
     await this._updateUser(userId, { banned: true });
   },  async unbanUser(userId) {
@@ -1801,6 +2175,12 @@ const CloudDB = {
   /** 设置禁言（minutes 分钟后自动失效，由前端判断过期） */
   async muteUser(userId, minutes) {
     await this._updateUser(userId, { mute_until: Date.now() + minutes * 60 * 1000 });
+  },
+
+  /** 读取服务端最新的禁言到期时间（被自动禁言后即时同步本地状态） */
+  async getMuteUntil(userId) {
+    const rows = await MF.request('GET', 'users', 'id=eq.' + encodeURIComponent(userId) + '&limit=1');
+    return rows[0] ? (rows[0].mute_until || null) : null;
   },
 
   /**
@@ -1871,7 +2251,7 @@ const CloudDB = {
   },
 
   // ---------- 文件互传通道 ----------
-  // 文件存 Supabase Storage（二进制上传，不走 JSON），数据库只存元信息。
+  // 文件存自建文件服务的 file-transfer 桶（二进制上传，不走 JSON），数据库只存元信息。
   // Storage 路径格式：channel-{通道号}/{随机token}，token 不可猜测。
 
   /** 生成随机 token（构成 Storage 路径，防止猜测 URL 下载） */
@@ -1884,7 +2264,7 @@ const CloudDB = {
     return SUPABASE_BASE + '/storage/v1/object/' + FILE_BUCKET + '/' + path;
   },
 
-  /** Storage 请求头（anon key 认证） */
+  /** Storage 请求头（自建文件服务，apikey 占位认证） */
   _storageHeaders(extra) {
     return Object.assign({
       'Authorization': 'Bearer ' + CLOUD_CONFIG.SUPABASE_ANON_KEY,
@@ -2200,20 +2580,36 @@ const CloudDB = {
 
   /**
    * 退出群聊
+   * - 普通成员：删除自己的成员关系即可
+   * - 群主：先把群主转让给群里其他成员，再退出；若没有别人则直接解散空群
    * @param {string} groupId - 群 id
    * @param {object} user - 当前用户对象 { id }
-   * @returns {Promise<{ok, msg?}>}
+   * @returns {Promise<{ok, msg?, transferredTo?, disbanded?}>}
    */
   async leaveGroup(groupId, user) {
-    // 群主不能直接退出，需先解散或转让（这里先禁止退出）
     const rows = await MF.request('GET', 'groups',
       'id=eq.' + encodeURIComponent(groupId) + '&select=owner_id&limit=1');
-    if (rows[0] && rows[0].owner_id === user.id) {
-      return { ok: false, msg: '你是群主，不能退出，只能解散群聊' };
+    const group = rows[0];
+    if (!group) return { ok: false, msg: '群聊不存在' };
+
+    if (group.owner_id !== user.id) {
+      await MF.request('DELETE', 'group_members',
+        'group_id=eq.' + encodeURIComponent(groupId) + '&user_id=eq.' + encodeURIComponent(user.id));
+      return { ok: true };
     }
+
+    // 群主退出：优先转让给剩下的第一个成员，避免群变成无主孤群
+    const members = await this.getGroupMembers(groupId);
+    const others = members.filter(id => id !== user.id);
+    if (others.length === 0) {
+      await this.disbandGroup(groupId, user);
+      return { ok: true, disbanded: true };
+    }
+    await MF.request('PATCH', 'groups',
+      'id=eq.' + encodeURIComponent(groupId), { owner_id: others[0] });
     await MF.request('DELETE', 'group_members',
       'group_id=eq.' + encodeURIComponent(groupId) + '&user_id=eq.' + encodeURIComponent(user.id));
-    return { ok: true };
+    return { ok: true, transferredTo: others[0] };
   },
 
   /**

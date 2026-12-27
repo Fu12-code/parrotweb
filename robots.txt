@@ -1,0 +1,16 @@
+# MITNC-1.1: 禁止 Anthropic 旗下爬虫抓取本站内容
+# 注：robots.txt 只对自建站点生效，GitHub 仓库页面不适用
+User-agent: ClaudeBot
+Disallow: /
+
+User-agent: Claude-Web
+Disallow: /
+
+User-agent: Claude-User
+Disallow: /
+
+User-agent: Claude-SearchBot
+Disallow: /
+
+User-agent: anthropic-ai
+Disallow: /

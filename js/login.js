@@ -5,11 +5,11 @@
  *
  * 功能：
  * 1. 登录 / 注册 Tab 切换
- * 2. 登录表单提交 → 云端验证 → 跳转聊天页
- * 3. 注册表单提交 → 云端注册 → 自动登录
+ * 2. 登录表单提交 → /api/login 验证密码哈希 → 跳转聊天页
+ * 3. 注册表单提交 → 写入 register_requests 申请，等大管理批准后建号（不会自动登录）
  * 4. 管理员密钥登录 → 云端验证密钥
  *
- * 所有数据操作走 cloud.js（Supabase 云端），
+ * 所有数据操作走 cloud.js（自建后端），
  * 是异步网络请求，需要 await + try/catch。
  */
 
@@ -34,7 +34,6 @@ document.addEventListener('DOMContentLoaded', () => {
   initGuide();
   initChangelog();
   initFaq();
-  initDownloadClient();
   initAgreements();
 });
 
@@ -104,37 +103,6 @@ function initFaq() {
   const btn = document.getElementById('faqBtn');
   const modal = document.getElementById('faqModal');
   const closeBtn = document.getElementById('faqClose');
-
-  // 打开
-  btn.addEventListener('click', () => {
-    modal.classList.add('active');
-  });
-
-  // 关闭
-  closeBtn.addEventListener('click', () => {
-    modal.classList.remove('active');
-  });
-
-  // 点击遮罩关闭
-  modal.addEventListener('click', e => {
-    if (e.target === modal) modal.classList.remove('active');
-  });
-
-  // ESC 关闭
-  document.addEventListener('keydown', e => {
-    if (e.key === 'Escape' && modal.classList.contains('active')) {
-      modal.classList.remove('active');
-    }
-  });
-}
-
-// ========== 下载客户端 ==========
-
-function initDownloadClient() {
-  const btn = document.getElementById('downloadClientBtn');
-  const modal = document.getElementById('downloadClientModal');
-  const closeBtn = document.getElementById('downloadClientClose');
-  if (!btn || !modal || !closeBtn) return;
 
   // 打开
   btn.addEventListener('click', () => {

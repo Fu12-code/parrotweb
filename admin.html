@@ -21,10 +21,18 @@
       </div>
       <div class="header-right" data-page-node-id="QIAxhdLX2S0265cdrfHN0X">
         <a href="chat.html" class="btn btn-outline" data-page-node-id="FZ37RPvQFKOQHrT5T7Vqmn">← 返回聊天</a>
-        <button class="btn btn-text" id="changeKeyBtn" data-page-node-id="iQDLVuDqRU3FiRCD0uHcLp">修改密钥</button>
-        <button class="btn btn-text" style="color:#fa5151;" id="clearMsgsBtn" data-page-node-id="qYA5c8t1cEe1muLA6JSe9g">清空全部消息</button>
       </div>
     </header>
+
+    <!-- ====== 三个标签 ====== -->
+    <nav class="admin-tabs">
+      <button class="admin-tab active" data-admin-tab="cmd">命令</button>
+      <button class="admin-tab" data-admin-tab="approve">审批<span class="admin-tab-badge" id="approveBadge" hidden>0</span></button>
+      <button class="admin-tab" data-admin-tab="resource">资源</button>
+    </nav>
+
+    <!-- ====== 标签一：命令（统计 + 维护操作 + 终端） ====== -->
+    <div class="admin-panel active" id="adminPanelCmd">
 
     <!-- ====== 统计栏 ====== -->
     <div class="stats-bar" data-page-node-id="eR9lQOGaNe0N7xYOUUlL8f">
@@ -42,57 +50,36 @@
       </div>
     </div>
 
-    <!-- ====== 内存占用 ====== -->
-    <div class="memory-card" data-page-node-id="lafNJb9kIBumDAxW8Q99OI">
-      <div class="memory-chart-wrap" data-page-node-id="VBy7SGrDIY8gFc2uHZTIHI">
-        <svg class="memory-chart" id="memoryChart" viewBox="0 0 120 120" role="img" aria-label="内存占用饼图" data-page-node-id="fhlKOGaRxQW9pB9I4hxJli"></svg>
-        <div class="memory-chart-center" data-page-node-id="kulrEHFyJF8hTZMY3AucMU">
-          <div class="memory-percent" id="memoryPercent" data-page-node-id="QYGFMyRqvIw7qDENEI5gNC">--</div>
-          <div class="memory-percent-label" data-page-node-id="IPUQ3rpOHppGoPNfB589jA">已用</div>
-        </div>
+    <!-- ====== 维护操作（修改密钥 / 清空消息） ====== -->
+    <div class="cmd-actions">
+      <span class="cmd-actions-title">维护操作</span>
+      <button class="btn btn-outline" id="changeKeyBtn">修改密钥</button>
+      <button class="btn btn-outline" style="color:#fa5151;border-color:#fa5151;" id="clearMsgsBtn">清空全部消息</button>
+    </div>
+
+    <!-- ====== 管理终端（原用户表格位置）====== -->
+    <div class="term-window">
+      <div class="term-titlebar">
+        <span class="term-dots"><i></i><i></i><i></i></span>
+        <span class="term-title">admin@parakeet — 管理终端</span>
+        <span class="term-title-hint">输入 help 查看命令</span>
       </div>
-      <div class="memory-info" data-page-node-id="VopIZc2m11huw0KrcAwiat">
-        <h3 class="memory-title" data-page-node-id="klfHXl0RrLPK8EHeAePfp9">页面内存占用</h3>
-        <div class="memory-rows" data-page-node-id="pntGy4cCo4hMaEro2gIeLW">
-          <div class="memory-row" data-page-node-id="yavdcJjLns2Ox4VhkEXUoc">
-            <span class="memory-dot" style="background:#fa5151;" data-page-node-id="sG0OzavBZrRmOjX1s8ocU8"></span>
-            <span data-page-node-id="Qi5MjddbvKjbAFJUI1AOkQ">已用</span>
-            <span class="memory-val" id="memoryUsed" data-page-node-id="Ev2fCIX25Fj8xabNVMrMAw">--</span>
-          </div>
-          <div class="memory-row" data-page-node-id="wb2TPte02omK5GhEBX4Rnw">
-            <span class="memory-dot" style="background:#e8e8e8;" data-page-node-id="eEDttPRiBf8FXXoHvEmiUO"></span>
-            <span data-page-node-id="ekxzsnrQWXkCXZs2xUgAf7">空闲</span>
-            <span class="memory-val" id="memoryFree" data-page-node-id="3nzjLaQYvUf6crUcHi69md">--</span>
-          </div>
-          <div class="memory-row" data-page-node-id="CSnS59QJk9mSqQYaY6SGtt">
-            <span class="memory-dot" style="background:#07c160;" data-page-node-id="7QxpVny1QuyC3F1yueN3cu"></span>
-            <span data-page-node-id="YQHFHvwegJ1LIFU2GUatBy">总容量</span>
-            <span class="memory-val" id="memoryTotal" data-page-node-id="aADiVe8DzzEGFFNBfkcXqH">--</span>
+      <div class="term-body" id="termBody">
+        <div class="term-screen" id="termScreen">
+          <div class="term-line term-out" id="termInputLine">
+            <form id="termForm" class="term-form" autocomplete="off">
+              <span class="term-prompt">admin@parakeet:~$</span>
+              <input type="text" id="termInput" class="term-input" spellcheck="false" autocomplete="off" placeholder="输入命令，回车执行">
+            </form>
           </div>
         </div>
-        <div class="memory-hint" id="memoryHint" data-page-node-id="GPoEcm2VuT4ZEBfAlYWPyq">当前浏览器内存情况</div>
       </div>
     </div>
 
-    <!-- ====== 用户表格 ====== -->
-    <div class="table-wrap" data-page-node-id="gI3WbnKWScUibEV8be4f1Y">
-      <table class="user-table" data-page-node-id="hvbg7UyPmspBl6s88rNOJb">
-        <thead data-page-node-id="xqXFWgmTkit3nLnCxnGnnd">
-          <tr data-page-node-id="36S6FD3lXnDIriYsG5Ztj4">
-            <th data-page-node-id="iATuxeuBYJcZamAf1PZ4c1">用户</th>
-            <th data-page-node-id="fQ10Kyoodfk6xwJJGFYCMY">身份</th>
-            <th data-page-node-id="oqV8MOXoGosSNfiZN2zJJ5">注册时间</th>
-            <th data-page-node-id="nL2zHli2Oxr4htWVAWJB6b">状态</th>
-            <th data-page-node-id="NVUeMiWxAGLvvAeBCdICZN">在线</th>
-            <th data-page-node-id="hpGu0MSlJv19qGWMtUoO0G">禁言</th>
-            <th data-page-node-id="qwZwpGIMEy507sY15hvome">操作</th>
-          </tr>
-        </thead>
-        <tbody id="userTableBody" data-page-node-id="akBOe3PWRzLuBVrUiYPg9K">
-          <!-- JS 动态渲染 -->
-        </tbody>
-      </table>
-    </div>
+    </div><!-- /命令面板 -->
+
+    <!-- ====== 标签二：审批（注册申请） ====== -->
+    <div class="admin-panel" id="adminPanelApprove">
 
     <!-- ====== 注册审批（原工单位置） ====== -->
     <div class="ticket-admin-wrap" data-page-node-id="Fsswd4bsz7SFMWnEoLNrlT">
@@ -105,7 +92,12 @@
       </div>
     </div>
 
-    <!-- ====== 自定义框管理（重做） ====== -->
+    </div><!-- /审批面板 -->
+
+    <!-- ====== 标签三：资源（自定义框） ====== -->
+    <div class="admin-panel" id="adminPanelResource">
+
+    <!-- ====== 自定义框上架 / 下架（上架时可直接设置价格，-1 = 不可购买） ====== -->
     <div class="ticket-admin-wrap">
       <div class="ticket-admin-head">
         <h2>自定义框管理</h2>
@@ -122,6 +114,10 @@
             <option value="solid">单色</option>
             <option value="rainbow">彩虹多色</option>
             <option value="xiuxian">修仙光效</option>
+            <option value="aurora">极光流动</option>
+            <option value="neon">霓虹闪烁</option>
+            <option value="fire">烈焰燃烧</option>
+            <option value="pulse">心跳脉冲</option>
           </select>
         </div>
         <div class="cf-row" id="cfColorRow">
@@ -138,6 +134,11 @@
           <span class="cf-label">预览</span>
           <div class="cf-preview" id="cfPreview"></div>
         </div>
+        <div class="cf-row" id="cfPriceRow">
+          <span class="cf-label">价格</span>
+          <input type="number" class="input" id="cfPrice" value="20" min="-1" max="99999" step="1" style="width:96px;">
+          <span class="cf-hint">金币（-1 = 不可购买，0 = 免费）</span>
+        </div>
         <div class="cf-row">
           <button class="btn btn-primary" id="cfAddBtn">上架</button>
         </div>
@@ -146,6 +147,22 @@
         <!-- JS 动态渲染 -->
       </div>
     </div>
+
+    <!-- ====== 头像框价格设置 ====== -->
+    <div class="ticket-admin-wrap" style="margin-top:16px;">
+      <div class="ticket-admin-head">
+        <h2>头像框价格</h2>
+        <span class="ticket-admin-hint">-1 = 不可购买，0 = 免费，默认 20 金币；已拥有的同学仍可佩戴</span>
+      </div>
+      <div class="ticket-admin-list" id="framePriceList">
+        <!-- JS 动态渲染 -->
+      </div>
+      <div class="cf-row" style="margin-top:10px;">
+        <button class="btn btn-primary" id="framePriceSaveBtn">保存价格</button>
+      </div>
+    </div>
+
+    </div><!-- /资源面板 -->
 
   </div>
 
@@ -217,6 +234,7 @@
   <script defer src="js/config.js"></script>
   <script defer src="js/common.js"></script>
   <script defer src="js/cloud.js"></script>
+  <script defer src="js/admin-terminal.js"></script>
   <script defer src="js/admin.js"></script>
 </body>
 </html>

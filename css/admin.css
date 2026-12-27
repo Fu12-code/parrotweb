@@ -524,24 +524,224 @@
   border: 2px solid var(--bubble-border, #e0e0e0);
 }
 
-/* 头像框预览样式（复刻 chat.css，供 admin 页独立预览；admin 不引入 chat.css） */
+/* 自定义框预览样式（复刻 chat.css 的 cfx-* 一套，供 admin 页独立预览；admin 不引入 chat.css）。
+   头像框预览和消息框预览都读同一批 --cfx-* 变量，与 common.js frameStyleSpec() 配套。 */
 .avatar-frame-wrap {
   display: inline-flex;
   flex-shrink: 0;
   line-height: 0;
   padding: 4px;
 }
-.avatar-frame-wrap > * {
-  box-shadow: 0 0 0 3px var(--frame-color, #e6a23c),
-              0 0 10px 1px var(--frame-glow, rgba(230, 162, 60, 0.55));
+@keyframes cfx-xiuxian-glow {
+  0%, 100% { filter: drop-shadow(0 0 2px rgba(58, 168, 193, 0.5)); }
+  50%      { filter: drop-shadow(0 0 8px rgba(246, 211, 101, 0.7)); }
 }
-.avatar-frame-custom-ring { padding: var(--frame-pad, 12px); }
-.avatar-frame-custom-ring > * { box-shadow: var(--frame-ring); }
-.avatar-frame-custom-glow { padding: 8px; }
-.avatar-frame-custom-glow > * {
-  box-shadow: var(--frame-ring);
-  animation-name: var(--glow-name, xiuxian-glow);
-  animation-duration: var(--glow-duration, 3s);
+/* 单色 */
+.avatar-frame-wrap.cfx-solid > *,
+.cf-preview-bubble.cfx-solid {
+  box-shadow: 0 0 0 3px var(--cfx-color, #e6a23c),
+              0 0 10px 1px var(--cfx-glow, rgba(230,162,60,.55));
+}
+/* 彩虹多色 */
+.avatar-frame-wrap.cfx-rainbow { padding: var(--cfx-pad, 12px); }
+.avatar-frame-wrap.cfx-rainbow > *,
+.cf-preview-bubble.cfx-rainbow { box-shadow: var(--cfx-ring); }
+/* 修仙 / 极光：动画名由 JS 注入 */
+.avatar-frame-wrap.cfx-glow { padding: var(--cfx-pad, 8px); }
+.avatar-frame-wrap.cfx-glow > *,
+.cf-preview-bubble.cfx-glow {
+  box-shadow: var(--cfx-ring);
+  animation-name: var(--cfx-anim, cfx-xiuxian-glow);
+  animation-duration: var(--cfx-dur, 2.4s);
   animation-timing-function: ease-in-out;
   animation-iteration-count: infinite;
+}
+/* 霓虹 */
+.avatar-frame-wrap.cfx-neon > *,
+.cf-preview-bubble.cfx-neon {
+  box-shadow: 0 0 0 2px var(--cfx-color, #e6a23c),
+              0 0 8px 2px var(--cfx-glow, rgba(230,162,60,.75)),
+              0 0 16px 4px var(--cfx-glow, rgba(230,162,60,.75));
+  animation: cfx-neon-blink 1.6s ease-in-out infinite;
+}
+@keyframes cfx-neon-blink { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
+/* 烈焰 */
+.avatar-frame-wrap.cfx-fire > *,
+.cf-preview-bubble.cfx-fire {
+  box-shadow: 0 0 0 3px var(--cfx-color, #ff6b35),
+              0 0 12px 2px var(--cfx-glow, rgba(255,107,53,.7)),
+              0 0 22px 6px var(--cfx-glow, rgba(255,150,40,.45));
+  animation: cfx-fire-breath 1.8s ease-in-out infinite;
+}
+@keyframes cfx-fire-breath {
+  0%, 100% { filter: brightness(1); }
+  50% { filter: brightness(1.3); }
+}
+/* 心跳 */
+.avatar-frame-wrap.cfx-pulse > *,
+.cf-preview-bubble.cfx-pulse {
+  box-shadow: 0 0 0 3px var(--cfx-color, #e6a23c),
+              0 0 10px 2px var(--cfx-glow, rgba(230,162,60,.6));
+  animation: cfx-pulse-beat 1.2s ease-in-out infinite;
+}
+@keyframes cfx-pulse-beat {
+  0%, 100% { transform: scale(1); }
+  15% { transform: scale(1.06); }
+  30% { transform: scale(1); }
+  45% { transform: scale(1.04); }
+  60% { transform: scale(1); }
+}
+
+/* ========== 管理终端（CMD 风格命令界面，替代原用户表格）========== */
+.term-window {
+  margin: 16px 24px;
+  background: #0d1117;
+  border: 1px solid #30363d;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.15);
+}
+.term-titlebar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 36px;
+  padding: 0 14px;
+  background: #161b22;
+  border-bottom: 1px solid #30363d;
+  user-select: none;
+}
+.term-dots { display: flex; gap: 6px; }
+.term-dots i {
+  width: 10px; height: 10px; border-radius: 50%;
+  background: #ff5f56;
+}
+.term-dots i:nth-child(2) { background: #ffbd2e; }
+.term-dots i:nth-child(3) { background: #27c93f; }
+.term-title {
+  color: #c9d1d9;
+  font-size: 12px;
+  font-family: var(--font-mono, Consolas, monospace);
+}
+.term-title-hint {
+  margin-left: auto;
+  color: #6e7681;
+  font-size: 11px;
+  font-family: var(--font-mono, Consolas, monospace);
+}
+.term-body {
+  height: 460px;
+  overflow: auto;
+  padding: 14px 18px;
+}
+.term-screen {
+  font-family: var(--font-mono, Consolas, "Courier New", monospace);
+  font-size: 13px;
+  line-height: 1.7;
+  min-height: 100%;
+  cursor: text;
+}
+.term-line {
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: #c9d1d9;
+}
+.term-line.term-title { color: #58a6ff; font-weight: 700; }
+.term-line.term-dim { color: #6e7681; }
+.term-line.term-ok { color: #3fb950; }
+.term-line.term-err { color: #f85149; }
+.term-line.term-warn { color: #d29922; }
+.term-line.term-info { color: #58a6ff; }
+.term-line.term-cmd { color: #e6edf3; }
+.term-prompt, .term-prompt-inline { color: #3fb950; font-weight: 700; }
+.term-dim { color: #6e7681; }
+.term-name { color: #d2a8ff; }
+.term-form {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-top: 2px;
+}
+.term-input {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: #e6edf3;
+  font-family: inherit;
+  font-size: inherit;
+  caret-color: #3fb950;
+}
+.term-input::placeholder { color: #484f58; }
+.term-body::-webkit-scrollbar { width: 8px; }
+.term-body::-webkit-scrollbar-thumb { background: #30363d; border-radius: 4px; }
+.term-body::-webkit-scrollbar-track { background: transparent; }
+
+/* ========== 管理页三个标签：命令 / 审批 / 资源 ========== */
+.admin-tabs {
+  display: flex;
+  gap: 2px;
+  padding: 0 24px;
+  background: var(--bg-white);
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+.admin-tab {
+  position: relative;
+  padding: 14px 22px;
+  border: none;
+  background: transparent;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: color 0.15s;
+}
+.admin-tab::after {
+  content: '';
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: 0;
+  height: 3px;
+  border-radius: 3px 3px 0 0;
+  background: transparent;
+  transition: background 0.15s;
+}
+.admin-tab:hover { color: var(--primary); }
+.admin-tab.active { color: var(--primary); font-weight: 700; }
+.admin-tab.active::after { background: var(--primary); }
+.admin-tab-badge {
+  display: inline-block;
+  min-width: 18px;
+  height: 18px;
+  line-height: 18px;
+  margin-left: 6px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: #fa5151;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+  vertical-align: 1px;
+}
+.admin-tab-badge[hidden] { display: none; }
+.admin-panel { display: none; }
+.admin-panel.active { display: block; }
+
+/* ========== 命令行面板的维护操作区（修改密钥 / 清空消息） ========== */
+.cmd-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 24px 0;
+}
+.cmd-actions-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  margin-right: 2px;
 }

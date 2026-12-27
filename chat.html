@@ -30,40 +30,44 @@
         </div>
       </div>
 
-      <!-- Tab 按钮：6 个垂直排列 -->
+      <!-- Tab 按钮：7 个垂直排列（群聊/用户/工单/设置/我的/文件/任务） -->
       <nav class="nav-rail-tabs" id="navTabs" data-page-node-id="IWRjknpwyR6jNyy1ykhT7s">
         <button class="nav-tab" data-tab="all" title="群聊" data-page-node-id="hzOgFkYYqOTouQcg1Nw3Qx">
-          <span class="nav-tab-icon" data-page-node-id="wq354dvbRlodnbHGaEooxR">群</span>
+          <span class="nav-tab-icon" data-icon="chat" data-page-node-id="wq354dvbRlodnbHGaEooxR">群</span>
           <span class="nav-tab-label" data-page-node-id="FbbLn5BP2gVCvcAtxDBCD0">群聊</span>
           <span class="mention-dot hidden" id="mentionAllDot" title="有人 @你" data-page-node-id="pgJ3OJX17SOH6W7LOV7BS6"></span>
         </button>
         <button class="nav-tab" data-tab="users" title="用户" data-page-node-id="OkLcvhuRtjUDtPAh4Vldh4">
-          <span class="nav-tab-icon" data-page-node-id="eseBkh8QT3KF4vFEZGAonv">人</span>
+          <span class="nav-tab-icon" data-icon="users" data-page-node-id="eseBkh8QT3KF4vFEZGAonv">人</span>
           <span class="nav-tab-label" data-page-node-id="QvaGsEciLneeX0u8rRwNdC">用户</span>
         </button>
         <button class="nav-tab" data-tab="tickets" title="工单" data-page-node-id="RfddDkRazGvtbin0H9cH4Z">
-          <span class="nav-tab-icon" data-page-node-id="u6ruXS9HQ0h4fgjrep2VWg">单</span>
+          <span class="nav-tab-icon" data-icon="tickets" data-page-node-id="u6ruXS9HQ0h4fgjrep2VWg">单</span>
           <span class="nav-tab-label" data-page-node-id="xCCIOnP37pihbNKJem8mFD">工单</span>
         </button>
         <button class="nav-tab" data-tab="settings" title="设置" data-page-node-id="adtUx4NA2xciBrXki4KSiV">
-          <span class="nav-tab-icon" data-page-node-id="ngB8dfnyLZPPxtGsTi0FnU">设</span>
+          <span class="nav-tab-icon" data-icon="settings" data-page-node-id="ngB8dfnyLZPPxtGsTi0FnU">设</span>
           <span class="nav-tab-label" data-page-node-id="3Qviq9AXjINLFHmUyPDMdj">设置</span>
         </button>
         <button class="nav-tab" data-tab="profile" title="我的" data-page-node-id="UkEXHcnI0BSXMbrhHGKZ5I">
-          <span class="nav-tab-icon" data-page-node-id="2ixCwTznkoC2nCmRj6BuVf">我</span>
+          <span class="nav-tab-icon" data-icon="profile" data-page-node-id="2ixCwTznkoC2nCmRj6BuVf">我</span>
           <span class="nav-tab-label" data-page-node-id="kqG30NFwqKq4SbG1kCr4EK">我的</span>
         </button>
         <button class="nav-tab" data-tab="transfer" title="文件" data-page-node-id="WIYWKLUGm6ZyC4C6HThAjy">
-          <span class="nav-tab-icon" data-page-node-id="T4aBhJ1hwKmltUflHQGhzE">文</span>
+          <span class="nav-tab-icon" data-icon="transfer" data-page-node-id="T4aBhJ1hwKmltUflHQGhzE">文</span>
           <span class="nav-tab-label" data-page-node-id="pF9hzeyNEPiZodGSbDR0Wf">文件</span>
         </button>
         <button class="nav-tab" data-tab="shop" title="商店" data-page-node-id="SHOP_TAB_001">
-          <span class="nav-tab-icon" data-page-node-id="SHOP_TAB_002">店</span>
+          <span class="nav-tab-icon" data-icon="shop" data-page-node-id="SHOP_TAB_002">店</span>
           <span class="nav-tab-label" data-page-node-id="SHOP_TAB_003">商店</span>
+        </button>
+        <button class="nav-tab" data-tab="tasks" title="任务" data-page-node-id="TASKS_TAB_001">
+          <span class="nav-tab-icon" data-icon="tasks" data-page-node-id="TASKS_TAB_002">任</span>
+          <span class="nav-tab-label" data-page-node-id="TASKS_TAB_003">任务</span>
         </button>
         <!-- 控制台入口：仅大管理可见，点击进入管理员界面 -->
         <button class="nav-tab hidden" data-tab="admin" id="adminEntryTab" title="控制台（仅大管理）" data-page-node-id="ADMIN_ENTRY_001">
-          <span class="nav-tab-icon" data-page-node-id="ADMIN_ENTRY_002">控</span>
+          <span class="nav-tab-icon" data-icon="admin" data-page-node-id="ADMIN_ENTRY_002">控</span>
           <span class="nav-tab-label" data-page-node-id="ADMIN_ENTRY_003">控制</span>
         </button>
       </nav>
@@ -77,7 +81,7 @@
 
   </div>
 
-  <!-- ============ 弹窗（保留 的弹窗结构） ============ -->
+  <!-- ============ 静态弹窗结构（动态弹窗由 JS 注入） ============ -->
 
   <!-- 聊天背景设置弹窗 -->
   <div class="modal-overlay" id="bgSettingModal" data-page-node-id="vMs4M4uwuz6DpUZUEcM8WR">

@@ -3,21 +3,40 @@
  * admin.js - 成员管理页面逻辑（云端版）
  * ============================================
  *
- * 功能：
- * 1. 权限检查：仅管理员可进入（云端二次校验）
- * 2. 用户列表表格展示
- * 3. 封禁 / 解封用户
- * 4. 设置禁言时长（预设 + 自定义）
- * 5. 统计数据展示
- * 6. 修改管理员密钥（云端保存，所有设备生效）
- * 7. 永久删除用户及其全部聊天记录（需二次确认，不可恢复）
+ * 功能（管理页三标签的「用户/审批/资源」面板，CMD 终端在 admin-terminal.js）：
+ * 1. 权限检查：仅管理员可进入（Nginx Basic Auth + 云端身份校验）
+ * 2. 用户统计与封禁 / 解封 / 禁言时长设置（逐用户操作主要在 CMD 终端完成）
+ * 3. 注册申请审批（批准建号 +20 金币 / 拒绝）
+ * 4. 修改管理员密钥（云端保存，所有设备生效）
+ * 5. 清空全部聊天记录、永久删除用户（需二次确认，不可恢复）
+ * 6. 资源区：自定义头像框 / 消息框上架下架、多色光效制作器、每个框单独定价（-1 = 不可购买）
  *
  * 所有操作走云端，是异步请求。
  */
 
+/**
+ * 兼容兜底：旧缓存 common.js 可能没有 frameStyleSpec / frameStyleNeedsColors，
+ * 缺失时给降级实现，避免制作器整页崩溃（根治靠部署脚本的资源版本号）。
+ */
+if (typeof frameStyleSpec !== 'function') {
+  window.frameStyleSpec = function (custom) {
+    const c = custom || {};
+    const color = c.color || '#e6a23c';
+    let glow = 'rgba(230,162,60,.55)';
+    try { if (typeof hexToRgba === 'function') glow = hexToRgba(color, 0.6); } catch (e) { /* 忽略 */ }
+    return { cls: 'cfx-solid', style: '--cfx-color:' + color + ';--cfx-glow:' + glow + ';' };
+  };
+}
+if (typeof frameStyleNeedsColors !== 'function') {
+  window.frameStyleNeedsColors = function (style) {
+    return style === 'rainbow' || style === 'xiuxian' || style === 'aurora';
+  };
+}
+
 let currentUser = null;
 let muteTargetUserId = null; // 当前要禁言的用户ID
 let lastUsers = [];          // 最近一次拉到的用户列表缓存（省得每个操作都查一次云端）
+let refreshFramePriceList = () => {}; // 刷新下方「头像框价格」面板（上架/下架后调用）
 
 document.addEventListener('DOMContentLoaded', boot);
 
@@ -46,26 +65,57 @@ async function boot() {
     coins: 0,
   };
 
+  initAdminTabs();
   initMuteModal();
   initKeyModal();
   initClearMessagesModal();
   initRegisterApprovals(); // 注册审批（原工单位置）
   initCustomFrames(); // 自定义框管理
-  initMemoryChart(); // 内存占用饼图
+  refreshFramePriceList = initFramePrices();  // 每个头像框单独定价
+  initAdminTerminal(); // 管理终端（替代原用户表格）
 
   await refreshAll();
 }
 
-/** 拉取最新用户列表并刷新表格和统计 */
+/** 拉取最新用户列表并刷新统计（用户管理改由终端命令完成，不再渲染表格） */
 async function refreshAll() {
   try {
     const users = await CloudDB.getUsers();
-    lastUsers = users; // 缓存下来，页面上的操作就不用再单独查云端了
-    renderTable(users);
+    lastUsers = users; // 缓存下来，供其他操作复用
     renderStats(users);
   } catch (err) {
     showToast('数据加载失败：' + err.message);
   }
+}
+
+// ========== 三个标签：命令 / 审批 / 资源 ==========
+
+/**
+ * 管理页顶部的三个标签切换。
+ * 切到「命令」时刷新一次终端滚动到底，保证隐藏期间的命令输出可见。
+ */
+function initAdminTabs() {
+  const tabs = document.querySelectorAll('.admin-tab');
+  const panels = {
+    cmd: document.getElementById('adminPanelCmd'),
+    approve: document.getElementById('adminPanelApprove'),
+    resource: document.getElementById('adminPanelResource'),
+  };
+  tabs.forEach(tab => {
+    tab.addEventListener('click', () => {
+      const name = tab.dataset.adminTab;
+      tabs.forEach(t => t.classList.toggle('active', t === tab));
+      Object.keys(panels).forEach(k => {
+        if (panels[k]) panels[k].classList.toggle('active', k === name);
+      });
+      // 切回终端时滚到最新输出并聚焦输入框，直接就能敲命令
+      if (name === 'cmd') {
+        if (typeof scrollTermBottom === 'function') scrollTermBottom();
+        const input = document.getElementById('termInput');
+        if (input) setTimeout(() => input.focus(), 0);
+      }
+    });
+  });
 }
 
 // ========== 渲染统计 ==========
@@ -77,101 +127,6 @@ function renderStats(users) {
   document.getElementById('statTotal').textContent = users.length;
   document.getElementById('statBanned').textContent = banned;
   document.getElementById('statMuted').textContent = muted;
-}
-
-// ========== 渲染用户表格 ==========
-
-function renderTable(users) {
-  const tbody = document.getElementById('userTableBody');
-
-  // 按身份高低排序（大管理 > 管理员 > 开发者 > 普通用户），同身份按注册时间
-  const sorted = [...users].sort((a, b) => {
-    const rankDiff = roleRank(a) - roleRank(b);
-    if (rankDiff !== 0) return rankDiff;
-    return a.createdAt - b.createdAt;
-  });
-
-  const isSuperAdmin = currentUser && currentUser.isSuperAdmin;
-
-  tbody.innerHTML = sorted.map(user => {
-    // 状态判断
-    let statusHtml = '<span class="status-tag status-normal">正常</span>';
-    if (user.banned) {
-      statusHtml = '<span class="status-tag status-banned">已封禁</span>';
-    } else if (isUserMuted(user)) {
-      const min = getMuteRemaining(user);
-      statusHtml = `<span class="status-tag status-muted">禁言中 (${min}分钟)</span>`;
-    }
-
-    // 在线状态：封禁的人不显示在线（反正登不进来）
-    let onlineHtml;
-    if (user.banned) {
-      onlineHtml = '<span style="color: var(--text-light); font-size: 12px;">—</span>';
-    } else {
-      onlineHtml = isUserOnline(user)
-        ? '<span class="status-tag status-online">在线</span>'
-        : '<span class="status-tag status-offline">离线</span>';
-    }
-
-    // 禁言信息
-    let muteInfo = '—';
-    if (user.muteUntil && isUserMuted(user)) {
-      muteInfo = `剩余 ${getMuteRemaining(user)} 分钟`;
-    } else if (user.muteUntil) {
-      muteInfo = '已过期';
-    }
-
-    // 操作权限：只能管理身份比自己低的用户；大管理可额外调整任何人的身份
-    const canManage = roleRank(user) > roleRank(currentUser);
-    let actions = '';
-    if (user.banned && canManage) {
-      actions = `
-          <button class="btn btn-text" onclick="unbanUser('${user.id}')">解封</button>
-          <button class="btn btn-danger" onclick="deleteUser('${user.id}')">彻底删除</button>
-        `;
-    } else if (!user.banned && canManage) {
-      actions = `
-          <button class="btn btn-outline" onclick="openMuteModal('${user.id}')">禁言</button>
-          <button class="btn btn-danger" onclick="banUser('${user.id}')">封禁</button>
-          <button class="btn btn-text btn-del-text" onclick="deleteUser('${user.id}')">彻底删除</button>
-        `;
-    } else {
-      actions = '<span style="color: var(--text-light); font-size: 12px;">—</span>';
-    }
-
-    // 身份调整（仅大管理，可调整其他任何成员的身份）
-    let roleSelect = '';
-    if (isSuperAdmin && user.id !== currentUser.id) {
-      const options = Object.keys(USER_ROLES).map(key =>
-        `<option value="${key}" ${user.role === key ? 'selected' : ''}>${USER_ROLES[key].name}</option>`
-      ).join('');
-      roleSelect = `<select class="input role-select" onchange="changeRole('${user.id}', this.value)">${options}</select>`;
-    }
-
-    const nameColor = roleNameColor(user);
-    const date = new Date(user.createdAt);
-    const dateStr = `${date.getMonth() + 1}月${date.getDate()}日 ${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
-
-    return `
-      <tr>
-        <td>
-          <div class="user-cell">
-            ${user.avatarUrl
-              ? `<img class="user-cell-avatar avatar-img" src="${escapeHtml(user.avatarUrl)}" alt="">`
-              : `<div class="user-cell-avatar" style="background: ${roleAvatarColor(user)};">${user.username.charAt(0).toUpperCase()}</div>`}
-            <span class="user-cell-name" style="${nameColor ? 'color:' + nameColor + ';' : ''}">${escapeHtml(user.username)}</span>
-            <span class="admin-tag role-tag-${user.role || 'user'}">${roleName(user)}</span>
-          </div>
-        </td>
-        <td>${roleSelect || '<span style="color: var(--text-light); font-size: 12px;">—</span>'}</td>
-        <td style="color: var(--text-secondary);">${dateStr}</td>
-        <td>${statusHtml}</td>
-        <td>${onlineHtml}</td>
-        <td style="color: var(--text-secondary);">${muteInfo}</td>
-        <td><div class="action-btns">${actions}</div></td>
-      </tr>
-    `;
-  }).join('');
 }
 
 // ========== 封禁 / 解封 ==========
@@ -434,6 +389,7 @@ async function refreshRegisterApprovals() {
   if (!listEl) return;
   try {
     const requests = await CloudDB.getRegisterRequests();
+    updateApproveBadge(requests.length);
     if (requests.length === 0) {
       listEl.innerHTML = '<div class="ticket-empty">暂无注册申请</div>';
       return;
@@ -460,6 +416,14 @@ async function refreshRegisterApprovals() {
   } catch (err) {
     listEl.innerHTML = '<div class="ticket-empty">注册申请加载失败：' + escapeHtml(err.message) + '</div>';
   }
+}
+
+/** 更新「审批」标签上的待办角标，0 条时隐藏 */
+function updateApproveBadge(n) {
+  const badge = document.getElementById('approveBadge');
+  if (!badge) return;
+  badge.textContent = String(n);
+  badge.hidden = !n || n <= 0;
 }
 
 /** 批准注册申请：真正创建账号 + 给初始金币 */
@@ -496,7 +460,8 @@ async function rejectRegister(requestId) {
 // 自定义框制作器状态
 const CF_RAINBOW_DEFAULT = ['#ff6b6b', '#ffd93d', '#6bcb77', '#4d96ff'];
 const CF_XIUXIAN_DEFAULT = ['#3aa8c1', '#f6d365'];
-let cfColors = []; // 当前多色列表（rainbow/xiuxian 用）
+const CF_AURORA_DEFAULT = ['#7b2ff7', '#f107a3', '#00d4ff', '#7bffb2'];
+let cfColors = []; // 当前多色列表（rainbow/xiuxian/aurora 用）
 
 function initCustomFrames() {
   refreshCustomFrames();
@@ -507,31 +472,28 @@ function initCustomFrames() {
   const colorsRow = document.getElementById('cfColorsRow');
   const colorInput = document.getElementById('cfColor');
 
-  // 消息框固定单色（不支持多色/光效）
   function isBubble() { return typeSel && typeSel.value === 'bubble'; }
 
-  // 同步表单可见性：消息框 → 只留单色；头像框 → 按样式显示单色 or 多色
+  // 同步表单可见性：头像框和消息框样式全放开，按样式本身决定显示单色还是多色
   function syncForm() {
-    const bubble = isBubble();
-    if (styleSel) {
-      styleSel.disabled = bubble;
-      if (bubble) styleSel.value = 'solid';
-      styleSel.style.opacity = bubble ? '0.5' : '1';
-    }
     const style = styleSel ? styleSel.value : 'solid';
-    if (colorRow) colorRow.style.display = (bubble || style === 'solid') ? 'flex' : 'none';
-    if (colorsRow) colorsRow.style.display = (!bubble && style !== 'solid') ? 'flex' : 'none';
+    const needColors = frameStyleNeedsColors(style);
+    if (styleSel) { styleSel.disabled = false; styleSel.style.opacity = '1'; }
+    if (colorRow) colorRow.style.display = 'flex';
+    if (colorsRow) colorsRow.style.display = needColors ? 'flex' : 'none';
+    // 价格只针对头像框（消息框目前统一按 BUBBLE_PRICE 售卖）
+    const priceRow = document.getElementById('cfPriceRow');
+    if (priceRow) priceRow.style.display = isBubble() ? 'none' : 'flex';
     renderCfPreview();
   }
 
   // 切换样式时初始化/补充默认颜色
   function onStyleChange() {
     const style = styleSel ? styleSel.value : 'solid';
-    if (style === 'rainbow' && cfColors.length < 2) {
-      cfColors = CF_RAINBOW_DEFAULT.slice();
-      renderCfColors();
-    } else if (style === 'xiuxian' && cfColors.length < 2) {
-      cfColors = CF_XIUXIAN_DEFAULT.slice();
+    if (frameStyleNeedsColors(style) && cfColors.length < 2) {
+      const preset = style === 'aurora' ? CF_AURORA_DEFAULT
+        : style === 'xiuxian' ? CF_XIUXIAN_DEFAULT : CF_RAINBOW_DEFAULT;
+      cfColors = preset.slice();
       renderCfColors();
     }
     syncForm();
@@ -586,25 +548,23 @@ function initCustomFrames() {
     });
   }
 
-  // 实时预览
+  // 实时预览：头像框和消息框都用 frameStyleSpec，所见即所得
   function renderCfPreview() {
     const el = document.getElementById('cfPreview');
     if (!el) return;
     const bubble = isBubble();
     const style = styleSel ? styleSel.value : 'solid';
     const color = colorInput ? colorInput.value : '#ff6699';
+    const cfg = { style, color, colors: cfColors.length >= 2 ? cfColors : [color, color] };
+    const spec = frameStyleSpec(cfg);
     const initial = (currentUser && currentUser.username ? currentUser.username.charAt(0).toUpperCase() : 'A');
     if (bubble) {
-      // 消息框预览：一个气泡 demo
-      el.innerHTML = `<div class="cf-preview-bubble" style="--bubble-border:${color};--bubble-bg:${hexToRgba(color, 0.12)};">聊</div>`;
+      // 消息框预览：气泡 demo，套用与聊天页相同的样式 class + 变量
+      el.innerHTML = `<div class="cf-preview-bubble custom-bubble ${spec.cls}" style="--bubble-border:${color};--bubble-bg:${hexToRgba(color, 0.12)};${spec.style}">聊</div>`;
       return;
     }
     const inner = `<div class="cf-preview-avatar">${initial}</div>`;
-    if (style === 'rainbow' || style === 'xiuxian') {
-      el.innerHTML = customFrameWrap(inner, { style, color, colors: cfColors.length >= 2 ? cfColors : [color, color] });
-    } else {
-      el.innerHTML = customFrameWrap(inner, { style: 'solid', color });
-    }
+    el.innerHTML = customFrameWrap(inner, cfg);
   }
 
   // 上架按钮
@@ -615,17 +575,29 @@ function initCustomFrames() {
       const name = document.getElementById('cfName').value;
       const color = colorInput.value;
       const style = styleSel.value;
+      const priceInput = document.getElementById('cfPrice');
+      // 头像框可单独定价：-1 不可购买、0 免费；消息框暂不支持单独定价
+      const price = type === 'avatar' ? Number(priceInput && priceInput.value) : FRAME_PRICE;
       if (!name.trim()) { showToast('请填写框的名字'); return; }
+      if (type === 'avatar' && (!Number.isInteger(price) || price < -1 || price > 99999)) {
+        showToast('价格须为 -1 或 0~99999 的整数'); return;
+      }
       const spec = { name, type, color, style };
-      if (type === 'avatar' && (style === 'rainbow' || style === 'xiuxian')) {
+      // 头像框和消息框一样支持多色/光效，需要多色的样式都带上 colors
+      if (frameStyleNeedsColors(style)) {
         spec.colors = cfColors;
       }
       try {
         const res = await CloudDB.addCustomFrame(spec);
         if (!res.ok) { showToast(res.msg || '上架失败'); return; }
+        if (type === 'avatar') {
+          const pr = await CloudDB.setFramePrice(res.item.id, price);
+          if (!pr.ok) showToast('价格保存失败：' + (pr.msg || '未知错误'));
+        }
         showToast('已上架「' + res.item.name + '」');
         document.getElementById('cfName').value = '';
         await refreshCustomFrames();
+        await refreshFramePriceList();
       } catch (err) {
         showToast('上架失败：' + err.message);
       }
@@ -645,6 +617,7 @@ function initCustomFrames() {
         if (!res.ok) { showToast(res.msg || '下架失败'); return; }
         showToast('已下架');
         await refreshCustomFrames();
+        await refreshFramePriceList();
       } catch (err) {
         showToast('下架失败：' + err.message);
       }
@@ -714,69 +687,71 @@ async function refreshCustomFrames() {
   }
 }
 
+/** 头像框单独定价（内置框 + 自定义头像框，-1 = 不可购买） */
+function initFramePrices() {
+  const listEl = document.getElementById('framePriceList');
+  const saveBtn = document.getElementById('framePriceSaveBtn');
+  if (!listEl) return;
+
+  async function load() {
+    try {
+      const [prices, customs] = await Promise.all([
+        CloudDB.getFramePrices(),
+        CloudDB.getCustomFrames()
+      ]);
+      // 内置框排前面，自定义头像框排后面
+      // 限定框不能靠花钱买，不列入定价面板
+      const items = FRAME_ITEMS.filter(f => !f.limited).map(f => ({ id: f.id, name: f.name }))
+        .concat(customs.filter(f => f.type === 'avatar').map(f => ({ id: f.id, name: f.name })));
+      listEl.innerHTML = items.map(it => {
+        const cur = Object.prototype.hasOwnProperty.call(prices, it.id) ? prices[it.id] : FRAME_PRICE;
+        return `
+          <div class="ticket-admin-item">
+            <div class="ticket-admin-main">
+              <div class="ticket-admin-meta">
+                <span class="ticket-author">${escapeHtml(it.name)}</span>
+                <span class="ticket-badge pending">${escapeHtml(it.id)}</span>
+              </div>
+            </div>
+            <div class="ticket-admin-actions" style="align-items:center;">
+              <input type="number" class="input fp-input" data-id="${escapeHtml(it.id)}"
+                     value="${cur}" min="-1" max="99999" step="1"
+                     style="width:96px;padding:5px 8px;">
+              <span class="cf-hint">金币</span>
+            </div>
+          </div>
+        `;
+      }).join('') || '<div class="ticket-empty">暂无头像框</div>';
+    } catch (err) {
+      listEl.innerHTML = '<div class="ticket-empty">加载失败：' + escapeHtml(err.message) + '</div>';
+    }
+  }
+
+  load();
+  if (saveBtn) {
+    saveBtn.addEventListener('click', async () => {
+      const inputs = Array.from(listEl.querySelectorAll('.fp-input'));
+      try {
+        for (const inp of inputs) {
+          const raw = inp.value.trim();
+          const p = raw === '' ? FRAME_PRICE : Number(raw);
+          if (!Number.isInteger(p) || p < -1 || p > 99999) {
+            showToast('价格须为 -1 或 0~99999 的整数');
+            inp.focus();
+            return;
+          }
+          await CloudDB.setFramePrice(inp.dataset.id, p);
+        }
+        showToast('头像框价格已保存');
+        await load();
+      } catch (err) {
+        showToast('保存失败：' + err.message);
+      }
+    });
+  }
+  return load;
+}
+
 // ========== 工具函数 ==========
 
 // escapeHtml 已统一放在 common.js（各页面共用一份）
-
-// ========== 内存占用饼图 ==========
-
-/**
- * 页面内存占用环形图。
- * 说明：纯前端 + Supabase 后端的架构拿不到「服务器」真实内存，
- * 这里展示的是当前浏览器页面的 JS 堆内存（performance.memory，仅 Chrome/Edge 提供）。
- * 每 2 秒刷新一次，能真实反映页面运行时的内存变化。
- */
-function initMemoryChart() {
-  const usedEl = document.getElementById('memoryUsed');
-  const freeEl = document.getElementById('memoryFree');
-  const totalEl = document.getElementById('memoryTotal');
-  const percentEl = document.getElementById('memoryPercent');
-  const hintEl = document.getElementById('memoryHint');
-  const svg = document.getElementById('memoryChart');
-  if (!svg) return;
-
-  // 不支持 performance.memory（Firefox/Safari 等）时给个说明
-  if (!window.performance || !window.performance.memory) {
-    percentEl.textContent = '—';
-    hintEl.textContent = '当前浏览器不支持读取内存数据（换 Chrome/Edge 可看）';
-    drawRing(svg, 0);
-    return;
-  }
-
-  function refresh() {
-    const mem = window.performance.memory;
-    const used = mem.usedJSHeapSize;       // 已用 JS 堆
-    const total = mem.jsHeapSizeLimit;     // 堆上限
-    const free = Math.max(total - used, 0);
-
-    usedEl.textContent = formatFileSize(used);
-    freeEl.textContent = formatFileSize(free);
-    totalEl.textContent = formatFileSize(total);
-
-    const pct = total > 0 ? (used / total) * 100 : 0;
-    percentEl.textContent = pct.toFixed(0) + '%';
-    hintEl.textContent = '每 2 秒自动刷新 · 已用 ' + formatFileSize(used) +
-      ' / 总 ' + formatFileSize(total);
-
-    drawRing(svg, pct);
-  }
-
-  refresh();
-  setInterval(refresh, 2000);
-}
-
-/** 用 SVG 画环形图：r=50，周长 2πr≈314.16 */
-function drawRing(svg, percent) {
-  const r = 50;
-  const c = 2 * Math.PI * r;
-  const filled = (percent / 100) * c;
-  const empty = c - filled;
-  // 已用（红色）在前，剩余（浅灰）在后；用 stroke-dasharray 分段
-  const color = percent >= 85 ? '#fa5151' : (percent >= 60 ? '#ff9f1a' : '#07c160');
-  svg.innerHTML = `
-    <circle cx="60" cy="60" r="${r}" fill="none" stroke="#ececec" stroke-width="14"/>
-    <circle cx="60" cy="60" r="${r}" fill="none" stroke="${color}" stroke-width="14"
-            stroke-dasharray="${filled} ${empty}" stroke-linecap="round"
-            transform="rotate(-90 60 60)"/>
-  `;
-}

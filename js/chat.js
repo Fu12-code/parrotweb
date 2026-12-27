@@ -1,25 +1,79 @@
 /**
  * ============================================
- * chat.js - 聊天页面逻辑（云端版，IM 布局）
+ * chat.js - 聊天页面逻辑（自建后端，IM 布局）
  * ============================================
  *
  * 布局：
- *   左侧窄导航栏（.nav-rail）= 头像/金币 + 6 个 Tab
- *   右侧主区域（#pageMain）= 按 activeTab 切换 6 种视图
+ *   左侧窄导航栏（.nav-rail）= 头像/金币 + 7 个 Tab
+ *   右侧主区域（#pageMain）= 按 activeTab 切换 7 种视图
  *
  * Tab：
- *   - all（总群）：原聊天界面（聊天列表 + 消息区）
+ *   - all（总群）：聊天列表 + 消息区；支持文字、图片、视频、语音/音频、
+ *     B站嵌入、≤1MB 文件（HTML/Markdown 直接渲染）、红包、转账与转金币
  *   - users（用户）：所有成员的卡片网格
- *   - tickets（工单）：聊天风格的工单视图（自己可提交，其他人可看）
- *   - settings（设置）：4 个功能入口卡片
- *   - profile（我的）：个人信息卡片
- *   - transfer（文件）：文件互传视图
+ *   - tickets（工单）：聊天风格的工单视图，可附带 1 张图片（自己可提交，其他人可看）
+ *   - settings（设置）：改名/密码/头像/背景/系统通知/站内消息/红包领取者显示/自定义样式入口
+ *   - profile（我的）：个人信息卡 + 按账号存云端的链接夹（支持聊天气泡一键存入）
+ *   - transfer（文件）：文件互传视图（5 通道，≤20MB）
+ *   - tasks（任务）：服务端权威判定的成就任务，完成后解锁限定头像框
  *
- * 轮询策略（Supabase 免费版不限制 API 请求次数，可以放心轮询）：
- * - 当前 Tab 的内容 + 总群预览：每 10 秒拉一次
- * - 用户列表：每 30 秒拉一次
- * - 标签页切到后台时自动暂停，切回来立即刷新
+ * 消息渲染与发送：
+ *   - 普通文本走 parseRichContent（@关联 / #悄悄话 / 自动链接）；
+ *     Markdown 与 HTML 仅用于历史消息和文件预览，发送端不提供 MD/富文本入口
+ *   - 违禁词不在前端替换成诗句：原文提交服务端，命中即拦截并按服务器时间禁言 5 分钟
+ *   - 站内同源链接在当前页打开（保留 sessionStorage 登录态），外站链接新标签打开
+ *
+ * 轮询策略（自建服务器，每 2 秒一轮）：
+ *   - 当前 Tab 内容 + 总群预览 + 心跳：每轮刷新
+ *   - 用户列表 / @提醒：每 3 轮刷新一次
+ *   - 任务进度：每 4 轮刷新一次
+ *   - 标签页切到后台时暂停 UI 刷新，但站内新消息弹窗检测照常运行
  */
+
+/**
+ * 兼容兜底：frameStyleSpec 定义在 common.js，
+ * 若用户浏览器缓存了旧版 common.js（没有该函数），chat.js 直接调用会抛
+ * ReferenceError，导致整个聊天页崩掉（表现为「云端连接失败: frameStyleSpec is not defined」）。
+ * 这里检测到缺失就降级成单色描边——旧缓存也能正常聊天，只是少了新样式。
+ * 根本解决靠部署脚本给静态资源加版本号（缓存破坏），让浏览器强制重新下载。
+ */
+function frameStyleSpecSafe(custom) {
+  if (typeof frameStyleSpec === 'function') return frameStyleSpec(custom);
+  const c = custom || {};
+  const color = c.color || '#e6a23c';
+  let glow = 'rgba(230,162,60,.55)';
+  try { if (typeof hexToRgba === 'function') glow = hexToRgba(color, 0.6); } catch (e) { /* 忽略 */ }
+  return { cls: 'cfx-solid', style: '--cfx-color:' + color + ';--cfx-glow:' + glow + ';' };
+}
+
+// ========== 统一线性 SVG 图标（导航 + 设置页共用一份，颜色跟随 currentColor） ==========
+// 生成 24x24 描边图标；不依赖外链字体或系统 emoji 字形，Win10 / 手机显示一致
+const _svgIcon = (paths) =>
+  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" ` +
+  `stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
+
+const ICONS = {
+  // 左侧导航
+  chat: _svgIcon('<path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8v.5z"/>'),
+  users: _svgIcon('<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>'),
+  tickets: _svgIcon('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/>'),
+  settings: _svgIcon('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>'),
+  profile: _svgIcon('<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>'),
+  transfer: _svgIcon('<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>'),
+  shop: _svgIcon('<path d="M3 9l1.5-5h15L21 9"/><path d="M3 9h18v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9z"/><path d="M9 21v-7h6v7"/>'),
+  tasks: _svgIcon('<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>'),
+  admin: _svgIcon('<polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/>'),
+
+  // 设置页卡片
+  rename: _svgIcon('<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>'),
+  password: _svgIcon('<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>'),
+  avatar: _svgIcon('<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>'),
+  background: _svgIcon('<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/>'),
+  notify: _svgIcon('<path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>'),
+  insite: _svgIcon('<path d="M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/><polyline points="22 6 12 13 2 6"/>'),
+  gift: _svgIcon('<polyline points="20 12 20 22 4 22 4 12"/><rect x="2" y="7" width="20" height="5"/><line x1="12" y1="22" x2="12" y2="7"/><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/>'),
+  css: _svgIcon('<line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/>'),
+};
 
 // 全局状态
 let currentUser = null;       // 当前登录用户
@@ -34,6 +88,8 @@ let lastMutedState = false;
 let mentionChats = new Set();  // @红点的聊天
 let forceScrollNext = false;
 let notifyEnabled = false;     // 系统通知开关
+let showRpTakers = true;       // 红包领取者列表显示开关（默认开启）
+let inSiteNotifyEnabled = true; // 站内消息弹窗开关（默认开启，独立于系统通知）
 let lastNotifiedMsgId = null;  // 上次已通知的总群最新消息 id（用于去重）
 let inSiteKnownMsgIds = new Set(); // 站内弹窗已见过的消息 id（去重）
 let inSiteInit = false;        // 首次轮询只记录历史消息，不弹窗
@@ -41,6 +97,7 @@ let myGroups = [];             // 我加入的群聊列表
 let groupMembersCache = {};    // 群成员数缓存 groupId -> count
 let signingIn = false;         // 签到进行中标志，防连点 + 防金币被轮询覆盖
 let customFramesList = [];     // 管理员自定义上架的框列表缓存
+let framePrices = {};          // 每个头像框的单独价格（id -> 金币，-1 表示不可购买）
 let lastStockPrice = 0;        // 最新股价缓存（悬停信息卡用，renderStockPanel 里更新）
 
 // 性能缓存
@@ -49,6 +106,7 @@ let usernamesSet = new Set();
 let lastUsersGridSig = '';     // 用户列表网格签名
 let lastTicketsSig = '';       // 工单列表签名
 let ticketsCache = [];         // 工单列表缓存（撤回时取回原内容用）
+let ticketImageUrl = '';       // 工单待提交的配图 URL（空表示没附图）
 let lastChatListSig = '';      // 会话列表签名（总群+群聊+私聊）
 
 /** 根据最新 usersCache 重建性能缓存 */
@@ -64,6 +122,20 @@ async function refreshCustomFrames() {
   } catch (e) {
     customFramesList = [];
   }
+}
+
+/** 刷新头像框价格表（进商店时调用，管理员改价后无需重登） */
+async function refreshFramePrices() {
+  try {
+    framePrices = await CloudDB.getFramePrices();
+  } catch (e) {
+    framePrices = {};
+  }
+}
+
+/** 查头像框价格：未设置用默认价，-1 = 不可购买，0 = 免费 */
+function framePriceOf(id) {
+  return Object.prototype.hasOwnProperty.call(framePrices, id) ? framePrices[id] : FRAME_PRICE;
 }
 
 /** 按 id 查自定义框（找不到返回 null） */
@@ -85,15 +157,17 @@ async function boot() {
     return;
   }
 
-  // 读系统通知开关
+  // 读系统通知开关、站内消息开关 & 红包领取者显示开关
   loadNotifySetting();
+  loadInSiteNotifySetting();
+  loadRpTakersSetting();
 
   // 读自定义 CSS 皮肤（仅网页版）
   loadCustomCss();
 
   // ===== 首屏优化：先用缓存的 currentUser 立即渲染骨架，不阻塞等网络 =====
   // 头像/用户名/金币/导航栏/Tab 都只读 sessionStorage 缓存，同步就能画出来，
-  // 用户一打开页面立刻看到完整界面，不用干等 Supabase 请求返回。
+  // 用户一打开页面立刻看到完整界面，不用干等云端请求返回。
 
   // 顶部/侧栏固定 UI 渲染（同步，不依赖网络）
   renderHeaderIdentity();
@@ -140,6 +214,11 @@ async function boot() {
 // ========== Tab 路由 ==========
 
 function initNavTabs() {
+  // 把导航里的单字占位替换成统一 SVG 图标（HTML 里保留汉字作脚本未加载时的降级）
+  document.querySelectorAll('.nav-tab-icon[data-icon]').forEach(el => {
+    const svg = ICONS[el.dataset.icon];
+    if (svg) el.innerHTML = svg;
+  });
   document.getElementById('navTabs').addEventListener('click', e => {
     const btn = e.target.closest('.nav-tab');
     if (btn) switchTab(btn.dataset.tab);
@@ -200,13 +279,16 @@ async function switchTab(tab) {
         </div>
         <div class="tickets-list" id="ticketsList"></div>
         <div class="tickets-input-area">
+          <div class="ticket-image-preview" id="ticketImagePreview" hidden></div>
           <div class="tickets-input-row">
-            <textarea id="ticketInput" placeholder="写下你的更新建议（最多 400 字）" maxlength="400"></textarea>
+            <textarea id="ticketInput" placeholder="写下你的更新建议（最多 400 字，可附图）" maxlength="400"></textarea>
+            <button class="btn btn-text" id="ticketImgBtn" title="附带图片（≤1MB）">🖼️</button>
             <button class="btn btn-text ime-btn" id="ticketImeBtn" title="麻雀输入法（NoiLinux 无中文输入法时用）">🕊️ 麻雀</button>
             <button class="btn btn-primary send-btn" id="ticketSubmitBtn">提交</button>
           </div>
+          <input type="file" id="ticketImgInput" accept="image/*" style="display:none;">
           <div class="ticket-count" style="text-align:right;font-size:12px;color:var(--text-light);margin-top:4px;">
-            <span id="ticketCount">0</span>/100
+            <span id="ticketCount">0</span>/400
           </div>
         </div>
       </div>
@@ -220,34 +302,46 @@ async function switchTab(tab) {
         <h2 class="settings-page-title">设置</h2>
         <div class="settings-grid">
           <div class="settings-card" data-act="username">
-            <div class="settings-card-icon">名</div>
+            <div class="settings-card-icon">${ICONS.rename}</div>
             <div class="settings-card-title">修改用户名</div>
             <div class="settings-card-desc" id="renameCardDesc">改一个大家都能认得的名字</div>
           </div>
           <div class="settings-card" data-act="password">
-            <div class="settings-card-icon">密</div>
+            <div class="settings-card-icon">${ICONS.password}</div>
             <div class="settings-card-title">修改密码</div>
             <div class="settings-card-desc">定期换密码更安全</div>
           </div>
           <div class="settings-card" data-act="avatar">
-            <div class="settings-card-icon">像</div>
+            <div class="settings-card-icon">${ICONS.avatar}</div>
             <div class="settings-card-title">修改头像</div>
             <div class="settings-card-desc">上传一张图片，全班都能看到</div>
           </div>
           <div class="settings-card" data-act="background">
-            <div class="settings-card-icon">底</div>
+            <div class="settings-card-icon">${ICONS.background}</div>
             <div class="settings-card-title">聊天背景</div>
             <div class="settings-card-desc">换个主题色或图片当聊天背景</div>
           </div>
           <div class="settings-card notify-card" data-act="notify">
-            <div class="settings-card-icon" id="notifyIcon">铃</div>
+            <div class="settings-card-icon" id="notifyIcon">${ICONS.notify}</div>
             <div class="settings-card-title">系统通知</div>
             <div class="settings-card-desc" id="notifyDesc">关闭</div>
             <div class="notify-switch" id="notifySwitch"><span class="notify-switch-dot"></span></div>
           </div>
+          <div class="settings-card notify-card" data-act="insite-notify">
+            <div class="settings-card-icon" id="inSiteNotifyIcon">${ICONS.insite}</div>
+            <div class="settings-card-title">站内消息</div>
+            <div class="settings-card-desc" id="inSiteNotifyDesc">已开启，来新消息会弹站内提醒</div>
+            <div class="notify-switch" id="inSiteNotifySwitch"><span class="notify-switch-dot"></span></div>
+          </div>
+          <div class="settings-card notify-card" data-act="rp-takers">
+            <div class="settings-card-icon" id="rpTakersIcon">${ICONS.gift}</div>
+            <div class="settings-card-title">红包领取者显示</div>
+            <div class="settings-card-desc" id="rpTakersDesc">已开启，显示谁领了红包</div>
+            <div class="notify-switch" id="rpTakersSwitch"><span class="notify-switch-dot"></span></div>
+          </div>
           ${isElectronEnv() ? '' : `
           <div class="settings-card" data-act="css">
-            <div class="settings-card-icon">饰</div>
+            <div class="settings-card-icon">${ICONS.css}</div>
             <div class="settings-card-title">自定义样式</div>
             <div class="settings-card-desc">用 CSS 自己改论坛外观</div>
           </div>`}
@@ -271,6 +365,20 @@ async function switchTab(tab) {
     `;
     initTransferPage();
     await refreshTransferChannels();
+  } else if (tab === 'tasks') {
+    main.innerHTML = `
+      <div class="tasks-page">
+        <div class="tasks-page-header">
+          <div>
+            <div class="tasks-page-title">任务中心</div>
+            <div class="tasks-page-sub">完成互动任务，解锁限定头像框（商店买不到）</div>
+          </div>
+          <button class="btn btn-outline btn-sm" id="tasksRefreshBtn">刷新进度</button>
+        </div>
+        <div class="tasks-grid" id="tasksGrid"></div>
+      </div>
+    `;
+    renderTasksPage();
   } else if (tab === 'shop') {
     main.innerHTML = `
       <div class="shop-page">
@@ -385,6 +493,29 @@ function canSeeWhisper(msg) {
 }
 
 /**
+ * 判断某聊天当前用户是否参与（修复：别人私聊的消息也会站内弹窗的隐私漏洞）。
+ * 数据库里所有聊天消息对前端可见，只是在渲染/通知层按 chatId 过滤，
+ * 所以凡是「遍历全站最近消息」的地方都必须先过这一关。
+ * - all：总群，人人可见
+ * - pm_<idA>_<idB>：私聊，必须包含自己的 id（严格按 _ 拆分，不用 includes 防止 id 子串误判）
+ * - grp_<groupId>：群聊，必须是我加入的群
+ */
+function isMyChat(chatId) {
+  if (!chatId) return false;
+  if (chatId === 'all') return true;
+  if (chatId.startsWith('pm_')) {
+    const pair = chatId.slice(3).split('_');
+    // 两段里必须精确有一段是自己的 id（严格相等，不用 includes 防子串误判）
+    return pair.length === 2 && (pair[0] === currentUser.id || pair[1] === currentUser.id);
+  }
+  if (chatId.startsWith('grp_')) {
+    const gid = chatId.slice(4);
+    return myGroups.some(g => g.id === gid);
+  }
+  return false;
+}
+
+/**
  * 从消息原文里解析 #用户名 的定向目标
  * 规则：扫描第一个有效的 #用户名（## 转义跳过，不能定向给自己）。
  * @returns {{targetId: string, targetName: string}|null}
@@ -417,6 +548,8 @@ async function refreshPreviews() {
     recent.forEach(m => {
       // 定向悄悄话对当前用户不可见时，不放进会话预览，防止泄露内容
       if (!canSeeWhisper(m)) return;
+      // 只缓存自己参与的聊天，别人私聊/未加入群聊的内容不进预览（隐私修复）
+      if (!isMyChat(m.chatId)) return;
       if (!lastByChat[m.chatId]) lastByChat[m.chatId] = m;
     });
     // 更新 @红点到总群 Tab 上
@@ -541,6 +674,9 @@ function initPolling() {
         await refreshTicketsList();
       } else if (activeTab === 'transfer') {
         await refreshTransferChannels();
+      } else if (activeTab === 'tasks' && tickCount % 4 === 0) {
+        // 每 8 秒刷新一次任务进度：红包被领满后自动点亮「领取奖励」
+        await renderTasksPage();
       }
       CloudDB.updateHeartbeat(currentUser.id).catch(() => {});
       if (tickCount % 3 === 0) await refreshUsers();
@@ -568,6 +704,12 @@ function initDelegatedEvents() {
     if (delBtn) { e.stopPropagation(); deleteMessage(delBtn.dataset.msgId); return; }
     const recallBtn = e.target.closest('.message-recall');
     if (recallBtn) { e.stopPropagation(); recallMessage(recallBtn.dataset.msgId); return; }
+    // 红包：拆红包按钮（全局委托，消息重绘后无需重绑）
+    const claimRpBtn = e.target.closest('[data-claim-rp]');
+    if (claimRpBtn) { e.stopPropagation(); claimRedpacketAction(claimRpBtn.dataset.claimRp, claimRpBtn); return; }
+    // 一键把消息里的链接 / 文件存入「我的」链接夹
+    const saveLinkBtn = e.target.closest('.msg-save-link');
+    if (saveLinkBtn) { e.stopPropagation(); saveMessageToLinks(saveLinkBtn.dataset.saveLinkMsg, saveLinkBtn); return; }
 
     // 用户 Tab：私聊按钮
     const pmBtn = e.target.closest('.user-card-pm-btn');
@@ -580,7 +722,7 @@ function initDelegatedEvents() {
       return;
     }
 
-    // 消息图片：点击在客户端内放大预览（v3.x，替代新开浏览器标签）
+    // 消息图片：点击在客户端内放大预览（不新开标签，避免丢登录态与浏览器报毒）
     const chatImg = e.target.closest('.chat-image');
     if (chatImg) {
       e.stopPropagation();
@@ -828,13 +970,35 @@ async function refreshMyGroups() {
   } catch (err) { /* 静默 */ }
 }
 
+/** 把 Markdown 原文压成纯文本预览（去掉标记，代码块显示 [代码]） */
+function mdPreview(text) {
+  return String(text || '')
+    .replace(/```[\s\S]*?```/g, '[代码]')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/!?\[([^\]]*)\]\([^)]+\)/g, '$1')
+    .replace(/[#>*_~]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 /**
  * 会话列表预览文本：图片消息显示 [图片]，其余显示内容
  */
+/** 从文件消息 JSON 里取文件名，用于会话列表 / 通知预览 */
+function fileDisplayName(raw) {
+  try { return String(JSON.parse(raw).name || '文件'); }
+  catch (e) { return '文件'; }
+}
+
 function previewText(m) {
   if (!m) return '';
   if (m.type === 'image') return '[图片]';
   if (m.type === 'video') return '[视频]';
+  if (m.type === 'audio') return '[语音]';
+  if (m.type === 'bilibili') return '[B站视频]';
+  if (m.type === 'markdown') return '[MD] ' + mdPreview(m.content);
+  if (m.type === 'file') return '[文件] ' + fileDisplayName(m.content);
+  if (m.type === 'redpacket') return '[红包]';
   if (m.type === 'recall') return m.content;
   return m.content;
 }
@@ -856,8 +1020,8 @@ async function renderChatList() {
     const recent = await CloudDB.getRecentMessages(200);
     recent.forEach(m => {
       if (m.chatId && m.chatId.startsWith('pm_') && m.chatId !== activeChatId) {
-        // 只保留包含自己的私聊
-        if (m.chatId.includes(currentUser.id)) privateChatIds.add(m.chatId);
+        // 只保留包含自己的私聊（严格拆分判断，不用 includes 防 id 子串误判）
+        if (isMyChat(m.chatId)) privateChatIds.add(m.chatId);
       }
     });
   } catch (err) { /* 静默 */ }
@@ -1172,12 +1336,11 @@ async function showGroupMembers(chatId) {
     `;
   }).join('');
 
-  // 底部操作按钮：群主/管理员 = 解散（管理员同群主权力）；普通成员 = 退出
+  // 底部操作按钮：所有人都能退出（群主退出会自动转让）；群主/管理员额外可解散
   let actionButtons = '<button class="btn btn-outline" id="groupMembersClose">关闭</button>';
+  actionButtons += '<button class="btn btn-text" id="groupLeaveBtn" style="color:var(--danger);">退出群聊</button>';
   if (canManage) {
     actionButtons += '<button class="btn btn-text" id="groupDisbandBtn" style="color:var(--danger);">解散群聊</button>';
-  } else {
-    actionButtons += '<button class="btn btn-text" id="groupLeaveBtn" style="color:var(--danger);">退出群聊</button>';
   }
   actionsEl.innerHTML = actionButtons;
 
@@ -1224,14 +1387,26 @@ async function kickGroupMember(group, targetId) {
   }
 }
 
-/** 退出群聊 */
+/** 退出群聊（群主退出会自动转让给其他成员，无其他成员则解散空群） */
 async function leaveGroupAction(group) {
-  if (!confirm('确定退出群聊「' + group.name + '」吗？')) return;
+  const isOwner = group.ownerId === currentUser.id;
+  const tip = isOwner
+    ? '你是群主，退出后群主会自动转让给其他成员（若群里没有别人则解散群聊）。\n确定退出「' + group.name + '」吗？'
+    : '确定退出群聊「' + group.name + '」吗？';
+  if (!confirm(tip)) return;
   try {
     const res = await CloudDB.leaveGroup(group.id, currentUser);
     if (!res.ok) { showToast(res.msg || '退出失败'); return; }
-    showToast('已退出群聊「' + group.name + '」');
-    document.getElementById('groupMembersModal').classList.remove('active');
+    const modal = document.getElementById('groupMembersModal');
+    if (modal) modal.classList.remove('active');
+    if (res.disbanded) {
+      showToast('群里没有其他成员，群聊「' + group.name + '」已解散');
+    } else if (res.transferredTo) {
+      const u = usersById.get(res.transferredTo);
+      showToast('已退出群聊，群主已转让给「' + (u ? u.username : '其他成员') + '」');
+    } else {
+      showToast('已退出群聊「' + group.name + '」');
+    }
     await refreshMyGroups();
     await renderChatList();
     // 切回总群
@@ -1344,6 +1519,7 @@ function renderChatMain() {
       <div style="display:flex;align-items:center;gap:8px;">
         ${activeChatId.startsWith('grp_') ? '<button class="btn btn-outline btn-sm" id="groupMembersBtn">成员</button>' : ''}
         ${activeChatId.startsWith('grp_') ? '<button class="btn btn-outline btn-sm" id="inviteBtn">邀请</button>' : ''}
+        ${activeChatId.startsWith('grp_') ? '<button class="btn btn-text btn-sm" id="groupLeaveHeaderBtn" style="color:var(--danger);">退出群聊</button>' : ''}
         ${currentUser.isAdmin ? '<button class="btn btn-text" id="broadcastBtn" style="color:var(--danger);">发布广播</button>' : ''}
       </div>
     </div>
@@ -1356,11 +1532,22 @@ function renderChatMain() {
       <div class="chat-input-row">
         <textarea id="msgInput" data-ime-target placeholder="${muted ? '禁言中...' : '输入消息，回车发送（最多 200 字）'}"
                   ${muted ? 'disabled' : ''}></textarea>
-        <button class="btn btn-outline img-btn" id="imgBtn" title="发送图片（1MB 以内）" ${muted ? 'disabled' : ''}>图</button>
+        <div class="insert-wrap">
+          <button class="btn btn-outline img-btn" id="insertBtn" title="插入图片 / 视频 / 语音 / 文件 / 链接" ${muted ? 'disabled' : ''}>＋</button>
+          <div class="insert-menu" id="insertMenu">
+            <button type="button" data-insert="image">🖼️ 图片</button>
+            <button type="button" data-insert="video">🎬 视频</button>
+            <button type="button" data-insert="audio">🎵 音频文件</button>
+            <button type="button" data-insert="record">🎤 录语音</button>
+            <button type="button" data-insert="file">📎 文件（≤1MB）</button>
+            <button type="button" data-insert="url">🔗 链接 / B站</button>
+          </div>
+        </div>
         <input type="file" id="imgFileInput" accept="image/*" style="display:none;">
-        <button class="btn btn-outline img-btn" id="videoBtn" title="发送视频（1MB 以内）" ${muted ? 'disabled' : ''}>视频</button>
         <input type="file" id="videoFileInput" accept="video/*" style="display:none;">
-        <button class="btn btn-outline img-btn" id="urlBtn" title="输入图片/视频网址插入" ${muted ? 'disabled' : ''}>链接</button>
+        <input type="file" id="audioFileInput" accept="audio/*,.mp3,.wav,.m4a,.ogg,.flac,.webm" style="display:none;">
+        <input type="file" id="chatFileInput" style="display:none;">
+        <button class="btn btn-outline img-btn rp-tool-btn" id="rpBtn" title="发红包" ${muted ? 'disabled' : ''}>红包</button>
         <button class="btn btn-primary send-btn" id="sendBtn" ${muted ? 'disabled' : ''}>发送</button>
       </div>
     </div>
@@ -1378,6 +1565,15 @@ function renderChatMain() {
   const membersBtn = document.getElementById('groupMembersBtn');
   if (membersBtn) {
     membersBtn.addEventListener('click', () => showGroupMembers(activeChatId));
+  }
+
+  // 聊天头部直接退出群聊（不必点进成员弹窗）
+  const leaveHeaderBtn = document.getElementById('groupLeaveHeaderBtn');
+  if (leaveHeaderBtn) {
+    leaveHeaderBtn.addEventListener('click', () => {
+      const group = myGroups.find(g => getGroupChatId(g.id) === activeChatId);
+      if (group) leaveGroupAction(group);
+    });
   }
 
   // 发送按钮（每次重建 DOM 都重绑）
@@ -1402,34 +1598,76 @@ function renderChatMain() {
     });
   }
 
-  // 发图按钮 + 图片文件选择（DOM 重建后重绑）
-  const imgBtn = document.getElementById('imgBtn');
+  // 插入菜单：图片 / 视频 / 音频 / 录音 / 链接 收进一个「＋」按钮（DOM 重建后重绑）
+  const insertBtn = document.getElementById('insertBtn');
+  const insertMenu = document.getElementById('insertMenu');
   const imgFileInput = document.getElementById('imgFileInput');
-  if (imgBtn && imgFileInput) {
-    imgBtn.addEventListener('click', () => imgFileInput.click());
+  const videoFileInput = document.getElementById('videoFileInput');
+  const audioFileInput = document.getElementById('audioFileInput');
+  const chatFileInput = document.getElementById('chatFileInput');
+  if (insertBtn && insertMenu) {
+    insertBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      insertMenu.classList.toggle('active');
+    });
+    insertMenu.addEventListener('click', (e) => {
+      const item = e.target.closest('[data-insert]');
+      if (!item) return;
+      e.stopPropagation();
+      insertMenu.classList.remove('active');
+      const kind = item.dataset.insert;
+      if (kind === 'image' && imgFileInput) imgFileInput.click();
+      else if (kind === 'video' && videoFileInput) videoFileInput.click();
+      else if (kind === 'audio' && audioFileInput) audioFileInput.click();
+      else if (kind === 'file' && chatFileInput) chatFileInput.click();
+      else if (kind === 'record') openRecordModal();
+      else if (kind === 'url') showUrlModal();
+    });
+    // 点空白处关闭菜单（只绑定一次，避免每次重建输入框重复绑定）
+    if (!window.__insertMenuDocBound) {
+      document.addEventListener('click', () => {
+        const m = document.getElementById('insertMenu');
+        if (m) m.classList.remove('active');
+      });
+      window.__insertMenuDocBound = true;
+    }
+  }
+  if (imgFileInput) {
     imgFileInput.addEventListener('change', () => {
       const file = imgFileInput.files && imgFileInput.files[0];
       if (file) sendImage(file);
       imgFileInput.value = ''; // 清空，允许重复选同一张
     });
   }
-
-  // 发视频按钮 + 视频文件选择（DOM 重建后重绑）
-  const videoBtn = document.getElementById('videoBtn');
-  const videoFileInput = document.getElementById('videoFileInput');
-  if (videoBtn && videoFileInput) {
-    videoBtn.addEventListener('click', () => videoFileInput.click());
+  if (videoFileInput) {
     videoFileInput.addEventListener('change', () => {
       const file = videoFileInput.files && videoFileInput.files[0];
       if (file) sendVideo(file);
       videoFileInput.value = ''; // 清空，允许重复选同一个
     });
   }
+  if (audioFileInput) {
+    audioFileInput.addEventListener('change', () => {
+      const file = audioFileInput.files && audioFileInput.files[0];
+      if (file) sendAudioBlob(file);
+      audioFileInput.value = ''; // 清空，允许重复选同一个
+    });
+  }
+  if (chatFileInput) {
+    chatFileInput.addEventListener('change', () => {
+      const file = chatFileInput.files && chatFileInput.files[0];
+      if (file) sendChatFile(file);
+      chatFileInput.value = ''; // 清空，允许重复选同一个
+    });
+  }
 
-  // 链接按钮 + 网址插入弹窗（输入图片/视频网址直接插入）
-  const urlBtn = document.getElementById('urlBtn');
-  if (urlBtn) {
-    urlBtn.addEventListener('click', () => showUrlModal());
+  // 红包按钮（DOM 重建后需重新绑定）
+  const rpBtn = document.getElementById('rpBtn');
+  if (rpBtn) {
+    rpBtn.addEventListener('click', () => {
+      if (currentUser.isAdmin || !isUserMuted(currentUser)) openRedpacketModal();
+      else showToast('你被禁言了，无法发红包');
+    });
   }
 
   // 管理员发布广播按钮（DOM 重建后需重新绑定）
@@ -1499,17 +1737,29 @@ function renderMessages(messages) {
 
   const currentCount = messages.length;
   const currentLastId = currentCount > 0 ? messages[currentCount - 1].id : '';
-  const currentRecalled = messages.filter(m => m.type === 'recall').length;
-  // 签名带上最后一条的内容长度：撤回/编辑只改 content、不改条数和 id 时也能触发重绘
+  // 一次遍历同时统计撤回数与红包领取数，避免每轮轮询多次全表扫描
+  let currentRecalled = 0, currentRpClaimed = 0;
+  for (let i = 0; i < currentCount; i++) {
+    const m = messages[i];
+    if (m.type === 'recall') { currentRecalled++; continue; }
+    if (m.type === 'redpacket') {
+      try { currentRpClaimed += Object.keys(JSON.parse(m.content).claimed || {}).length; }
+      catch (e) { /* 红包数据损坏忽略，按 0 算 */ }
+    }
+  }
+  // 签名带上最后一条的内容长度 + 红包领取总数：
+  // 撤回/领红包只改 content、不改条数和 id，靠这个签名变化触发重绘
   const currentLastLen = currentCount > 0 ? String(messages[currentCount - 1].content || '').length : 0;
 
   const renderedCount = parseInt(area.dataset.messageCount || '0', 10);
   const renderedLastId = area.dataset.lastMessageId || '';
   const renderedRecalled = parseInt(area.dataset.recalledCount || '0', 10);
   const renderedLastLen = parseInt(area.dataset.lastContentLen || '0', 10);
+  const renderedRpClaimed = parseInt(area.dataset.rpClaimedCount || '0', 10);
 
   if (currentCount === renderedCount && currentLastId === renderedLastId &&
-      currentRecalled === renderedRecalled && currentLastLen === renderedLastLen) {
+      currentRecalled === renderedRecalled && currentLastLen === renderedLastLen &&
+      currentRpClaimed === renderedRpClaimed) {
     return;
   }
 
@@ -1517,6 +1767,7 @@ function renderMessages(messages) {
   area.dataset.lastMessageId = currentLastId;
   area.dataset.recalledCount = String(currentRecalled);
   area.dataset.lastContentLen = String(currentLastLen);
+  area.dataset.rpClaimedCount = String(currentRpClaimed);
 
   if (currentCount === 0) {
     area.innerHTML = `<div class="chat-empty" style="margin:auto;"><p>还没有消息，说点什么吧</p></div>`;
@@ -1530,6 +1781,7 @@ function renderMessages(messages) {
   // 避免每来一条消息就销毁重建整张列表（长聊天记录时明显卡顿）
   const canAppend = renderedCount > 0 && currentCount > renderedCount &&
                     currentCount - renderedCount <= 20 && currentRecalled === renderedRecalled &&
+                    currentRpClaimed === renderedRpClaimed &&
                     area.children.length === renderedCount;
   if (canAppend) {
     const frag = document.createDocumentFragment();
@@ -1543,46 +1795,299 @@ function renderMessages(messages) {
     area.innerHTML = messages.map(msg => renderMessageHtml(msg)).join('');
   }
 
-  // 平滑滚动，配合 CSS content-visibility 掉帧更少
+  // 异步加载 HTML / Markdown 文件预览内容（传入是否贴底，供预览撑开后补滚）
+  hydrateFilePreviews(area, shouldScroll);
+
+  // 平滑滚动；配合尾部增量追加，只插新消息不整表重绘
   if (shouldScroll) area.scrollTo({ top: area.scrollHeight, behavior: 'smooth' });
 }
 
-// ========== 运动拖影：消息主体清楚、身后沿滚动方向拖出淡影 ==========
-// 只滚动瞬间启用、停手 90ms 内清零；document 捕获监听，DOM 重建无需重绑。
-(function bindMotionTrail() {
-  let lastTop = 0, lastT = 0, stopTimer = 0;
-  let length = 0, dir = 1, boundEl = null;
-
-  function apply(el) {
-    boundEl = el;
-    if (!el || !el.isConnected) return;
-    if (length < 0.5) {
-      el.classList.remove('motion-trail', 'trail-up', 'trail-down');
-      el.style.removeProperty('--trail-len');
+/**
+ * 拉取聊天中的 HTML / Markdown 文件并直接渲染：
+ * - HTML：放进 <iframe sandbox="">（无 allow-scripts / allow-same-origin），纯展示不可执行脚本
+ * - Markdown：走已做 XSS 转义的 parseMarkdown()
+ */
+async function hydrateFilePreviews(area, shouldScroll) {
+  const nodes = area.querySelectorAll('.chat-file-preview[data-preview-state="pending"]');
+  // 预览（iframe / Markdown）是异步撑开高度的：若渲染时用户本就贴着底部，
+  // 内容到位后要补滚到底，否则会停在预览上方，下一轮轮询还会误判「不在底部」不再追滚。
+  // 只在 shouldScroll 为真时补底，避免打断用户往上翻历史。
+  const keepBottom = () => {
+    if (shouldScroll && area.isConnected) area.scrollTop = area.scrollHeight;
+  };
+  nodes.forEach(node => {
+    node.dataset.previewState = 'loading';
+    const url = node.dataset.fileUrl || '';
+    const ext = node.dataset.fileExt || '';
+    let safeUrl;
+    try { safeUrl = new URL(url, window.location.href); } catch (e) { safeUrl = null; }
+    if (!safeUrl || safeUrl.origin !== window.location.origin) {
+      node.innerHTML = '<div class="chat-file-preview-error">预览地址无效</div>';
+      node.dataset.previewState = 'error';
+      requestAnimationFrame(keepBottom);
       return;
     }
-    el.style.setProperty('--trail-len', length.toFixed(1) + 'px');
-    el.classList.add('motion-trail');
-    el.classList.toggle('trail-down', dir > 0);
-    el.classList.toggle('trail-up', dir < 0);
-  }
+    fetch(safeUrl.href, { credentials: 'omit' })
+      .then(res => { if (!res.ok) throw new Error('HTTP ' + res.status); return res.text(); })
+      .then(text => {
+        if (!node.isConnected) return;
+        if (ext === 'html' || ext === 'htm') {
+          const frame = document.createElement('iframe');
+          frame.className = 'chat-file-html';
+          frame.setAttribute('sandbox', '');
+          frame.setAttribute('referrerpolicy', 'no-referrer');
+          frame.srcdoc = text;
+          // iframe 文档加载完成后高度才最终稳定，再补一次底
+          frame.addEventListener('load', keepBottom, { once: true });
+          node.innerHTML = '';
+          node.appendChild(frame);
+        } else {
+          node.innerHTML = '<div class="md-body">' + ((typeof parseMarkdown === 'function')
+            ? parseMarkdown(text, usernamesSet)
+            : escapeHtml(text)) + '</div>';
+        }
+        node.dataset.previewState = 'done';
+        requestAnimationFrame(keepBottom);
+      })
+      .catch(err => {
+        if (!node.isConnected) return;
+        node.innerHTML = '<div class="chat-file-preview-error">预览加载失败：' + escapeHtml(err.message) + '</div>';
+        node.dataset.previewState = 'error';
+        requestAnimationFrame(keepBottom);
+      });
+  });
+}
 
-  document.addEventListener('scroll', (e) => {
-    const el = e.target;
-    if (!el || el.id !== 'messageArea') return;
-    const now = performance.now();
-    const dt = Math.max(1, now - lastT);
-    const delta = el.scrollTop - lastTop;
-    lastTop = el.scrollTop;
-    lastT = now;
-    const v = Math.abs(delta) / dt; // px/ms
-    if (Math.abs(delta) > 0.5) dir = delta > 0 ? 1 : -1; // 内容往哪走，影子往反方向拖
-    length = Math.min(16, Math.max(0, (v - 0.05) * 14));
-    apply(el);
-    clearTimeout(stopTimer);
-    stopTimer = setTimeout(() => { length = 0; apply(el); }, 90);
-  }, true);
-})();
+// ========== 红包（服务端原子判定，前端只负责展示与调用） ==========
+
+/** 红包消息卡片 HTML（content 是 JSON：total/count/mode/wish/claimed） */
+function redpacketHtml(msg) {
+  let data;
+  try { data = JSON.parse(msg.content); }
+  catch (e) { return '<div class="message-gift">🧧 红包</div>'; }
+
+  const claimed = data.claimed || {};
+  const claimedCount = Object.keys(claimed).length;
+  const mine = claimed[currentUser.id];
+  const usedUp = claimedCount >= data.count;
+  let takers = '';
+  Object.keys(claimed).forEach(uid => {
+    const u = usersById.get(uid);
+    takers += `<div class="rp-taker"><span>${escapeHtml(u ? u.username : '某同学')}</span><b>+${claimed[uid]}</b></div>`;
+  });
+
+  const opened = (mine != null || usedUp);
+  let btnText = '🧧 拆红包';
+  if (mine != null) btnText = '已领 ' + mine + ' 金币';
+  else if (usedUp) btnText = '已领完';
+
+  return `
+    <div class="redpacket-card${opened ? ' rp-opened' : ''}" data-rp-id="${escapeHtml(msg.id)}">
+      <div class="rp-main">
+        <div class="rp-icon">🧧</div>
+        <div class="rp-info">
+          <div class="rp-wish">${escapeHtml(data.wish || '恭喜发财')}</div>
+          <div class="rp-sub">${escapeHtml(msg.senderName)} 的红包 · ${claimedCount}/${data.count} 已领</div>
+        </div>
+        <button class="rp-btn" data-claim-rp="${escapeHtml(msg.id)}" ${opened ? 'disabled' : ''}>${btnText}</button>
+      </div>
+      ${(showRpTakers && takers) ? `<div class="rp-takers">${takers}</div>` : ''}
+    </div>
+  `;
+}
+
+/** 拆红包：调用服务端原子接口，成功后刷新消息与金币 */
+async function claimRedpacketAction(msgId, btn) {
+  if (!btn || btn.disabled) return;
+  btn.disabled = true;
+  const oldText = btn.textContent;
+  btn.textContent = '领取中…';
+  try {
+    const res = await CloudDB.claimRedpacket(msgId, currentUser);
+    if (!res.ok) {
+      showToast(res.msg || '领取失败');
+      // 已领过/已领完：把服务端返回的金额显示出来，按钮保持禁用
+      if (res.amount != null) { btn.textContent = '已领 ' + res.amount + ' 金币'; return; }
+      btn.disabled = false;
+      btn.textContent = oldText;
+      return;
+    }
+    currentUser.coins = res.coins;
+    setCurrentUser(currentUser);
+    renderCoins();
+    showToast('🎉 抢到 ' + res.amount + ' 金币！');
+    forceScrollNext = true;
+    await refreshActiveMessages();
+  } catch (err) {
+    showToast('领取失败：' + err.message);
+    btn.disabled = false;
+    btn.textContent = oldText;
+  }
+}
+
+/** 打开发红包弹窗 */
+function openRedpacketModal() {
+  const old = document.getElementById('redpacketModal');
+  if (old) old.remove();
+  const overlay = document.createElement('div');
+  overlay.className = 'modal-overlay active';
+  overlay.id = 'redpacketModal';
+  overlay.innerHTML = `
+    <div class="modal rp-modal">
+      <h2 class="modal-title">发红包</h2>
+      <div class="form-item">
+        <label>金币总数</label>
+        <input class="input" id="rpTotal" type="number" min="0.1" step="0.1" placeholder="例如 10">
+      </div>
+      <div class="form-item">
+        <label>红包个数</label>
+        <input class="input" id="rpCount" type="number" min="1" max="100" step="1" value="1">
+      </div>
+      <div class="form-item">
+        <label>分配方式</label>
+        <select class="input" id="rpMode">
+          <option value="lucky">拼手气（金额随机）</option>
+          <option value="equal">等额（每个一样）</option>
+        </select>
+      </div>
+      <div class="form-item">
+        <label>祝福语</label>
+        <input class="input" id="rpWish" maxlength="30" placeholder="恭喜发财" value="恭喜发财">
+        <div class="rp-balance" id="rpBalance"></div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-outline" id="rpCancel">取消</button>
+        <button class="btn btn-primary" id="rpConfirm">塞钱进红包</button>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(overlay);
+  const bal = document.getElementById('rpBalance');
+  if (bal) bal.textContent = '我的余额：' + formatCoins(currentUser.coins || 0) + ' 金币';
+  overlay.addEventListener('click', e => { if (e.target === overlay) overlay.remove(); });
+  document.getElementById('rpCancel').addEventListener('click', () => overlay.remove());
+  document.getElementById('rpConfirm').addEventListener('click', async () => {
+    const total = parseFloat(document.getElementById('rpTotal').value);
+    const count = parseInt(document.getElementById('rpCount').value, 10);
+    const mode = document.getElementById('rpMode').value;
+    const wish = (document.getElementById('rpWish').value || '恭喜发财').trim();
+    if (!(total > 0)) { showToast('请输入金币总数'); return; }
+    if (!(count >= 1 && count <= 100)) { showToast('红包个数需在 1~100 之间'); return; }
+    if (total < count * 0.1) { showToast('每个红包至少 0.1 金币'); return; }
+
+    const confirmBtn = document.getElementById('rpConfirm');
+    confirmBtn.disabled = true;
+    try {
+      const res = await CloudDB.addRedpacket(activeChatId, currentUser, { total, count, mode, wish });
+      if (!res.ok) {
+        showToast(res.msg || '发红包失败');
+        await onAutoMuteError({ message: res.msg || '' });
+        return;
+      }
+      currentUser.coins = res.coins;
+      setCurrentUser(currentUser);
+      renderCoins();
+      overlay.remove();
+      forceScrollNext = true;
+      showToast('红包已发出，快让同学们来领');
+      // 关键修复：发红包成功后，直接把服务端返回的红包消息插入当前列表并强制重绘。
+      // 不再单纯依赖 refreshActiveMessages 里的「签名变化才重绘」判断——
+      // 当消息数刚好到上限、或签名碰巧相同时，那条判断会跳过重绘，
+      // 导致红包已写入数据库但页面不显示（Elements 里找不到 redpacket-card）。
+      if (res.message && res.message.id) {
+        const rp = res.message;
+        if (!activeMessages.some(m => m.id === rp.id)) {
+          activeMessages.push({
+            id: rp.id, chatId: rp.chatId, senderId: rp.senderId,
+            senderName: rp.senderName, senderAvatar: rp.senderAvatar,
+            content: rp.content, type: 'redpacket', visibleTo: '',
+            timestamp: rp.timestamp || Date.now(),
+          });
+        }
+        // 清掉渲染签名，强制 renderMessages 走全量重建（含新红包）
+        const areaEl = document.getElementById('messageArea');
+        if (areaEl) {
+          areaEl.dataset.messageCount = '0';
+          areaEl.dataset.lastMessageId = '';
+          areaEl.dataset.lastContentLen = '0';
+          areaEl.dataset.rpClaimedCount = '0';
+        }
+        renderMessages(activeMessages);
+      }
+      await Promise.all([refreshActiveMessages(), refreshPreviews()]);
+    } catch (err) {
+      showToast('发红包失败：' + err.message);
+    } finally {
+      confirmBtn.disabled = false;
+    }
+  });
+}
+
+/**
+ * 从一条消息里提取可存入链接夹的 { title, url }；没有可保存链接时返回 null。
+ * 文件卡片取文件名 + 本站文件地址；媒体取直链；文本取第一个 http(s) 链接（Markdown 链接优先取显示文字）。
+ */
+function extractSaveLink(msg) {
+  if (!msg || !msg.content) return null;
+  const raw = String(msg.content);
+  if (msg.type === 'file') {
+    try {
+      const meta = JSON.parse(raw);
+      const u = new URL(meta.url, window.location.href);
+      if (u.origin === window.location.origin && /^https?:$/.test(u.protocol)) {
+        return { title: String(meta.name || u.pathname.split('/').pop() || '文件'), url: u.href };
+      }
+    } catch (e) { /* 非法文件消息，忽略 */ }
+    return null;
+  }
+  if (msg.type === 'bilibili') {
+    try {
+      const u = new URL(raw, window.location.href);
+      if (/^https?:$/.test(u.protocol)) return { title: 'B站视频', url: u.href };
+    } catch (e) { /* 忽略 */ }
+    return null;
+  }
+  if (['image', 'video', 'audio'].includes(msg.type)) {
+    try {
+      const u = new URL(raw, window.location.href);
+      if (/^https?:$/.test(u.protocol)) {
+        let name = '';
+        try { name = decodeURIComponent(u.pathname.split('/').pop() || ''); } catch (e) { name = u.pathname.split('/').pop() || ''; }
+        return { title: name || u.hostname, url: u.href };
+      }
+    } catch (e) { /* 忽略 */ }
+    return null;
+  }
+  // 文本类消息：Markdown 链接 [文字](url) 优先，否则找第一个裸链接
+  const md = raw.match(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/i);
+  if (md) return { title: md[1], url: md[2] };
+  const m = raw.match(/https?:\/\/[^\s<>"'，。！？；）】]+/i);
+  if (m) return { title: '', url: m[0] }; // 标题留空，addUserLink 会自动用域名
+  return null;
+}
+
+/** 一键把消息里的链接 / 文件存入当前用户的云端链接夹 */
+async function saveMessageToLinks(msgId, btn) {
+  if (!currentUser) return;
+  const msg = (activeMessages || []).find(m => m.id === msgId);
+  const info = extractSaveLink(msg);
+  if (!info) { showToast('这条消息里没有可保存的链接'); return; }
+  if (btn) { btn.disabled = true; btn.textContent = '保存中...'; }
+  try {
+    // 先查一次，避免重复收藏同一条链接
+    const list = await CloudDB.getUserLinks(currentUser.id);
+    if (list.some(x => x.url === info.url)) { showToast('链接夹里已经有了'); return; }
+    const res = await CloudDB.addUserLink(currentUser.id, info.title, info.url);
+    if (!res.ok) { showToast(res.msg || '保存失败'); return; }
+    setCachedUserLinks(res.list);
+    if (activeTab === 'profile') paintUserLinks(res.list);
+    showToast('已存入链接夹');
+  } catch (err) {
+    showToast('保存失败：' + err.message);
+  } finally {
+    if (btn && btn.isConnected) { btn.disabled = false; btn.textContent = '📌 存链接'; }
+  }
+}
 
 function renderMessageHtml(msg) {
   if (msg.type === 'recall') {
@@ -1592,8 +2097,9 @@ function renderMessageHtml(msg) {
   if (msg.type === 'gift') {
     return `<div class="message-gift">🎁 ${escapeHtml(msg.content)}</div>`;
   }
-
   const isSelf = msg.senderId === currentUser.id;
+  // 红包也像普通消息一样带发送者头像 / 名字 / 时间，只是内容换成红色卡片
+  const isRedpacket = msg.type === 'redpacket';
   // 聊天内管理权限：真管理员，或购买了一日管理员且未到期
   const isAdmin = currentUser.isAdmin || currentUser.isDayAdmin;
   const sender = usersById.get(msg.senderId) || { role: 'user' };
@@ -1631,11 +2137,13 @@ function renderMessageHtml(msg) {
     bubbleStyle = 'background:#f3eeff;border:1px solid #d8c8ff;color:#5b3fa8;';
   }
   // 消息框：只有普通消息套自定义气泡皮肤，广播/悄悄话保持各自原样
-  if (!bubbleStyle && sender && sender.bubbleFrame) {
+  // 气泡与头像共用 frameStyleSpec()，所以消息框也能用彩虹/光效等全部样式
+  if (!bubbleStyle && !isRedpacket && sender && sender.bubbleFrame) {
     const cb = findCustomFrame(sender.bubbleFrame);
     if (cb && cb.type === 'bubble') {
-      bubbleClass += ' custom-bubble';
-      bubbleStyle = `--bubble-border:${cb.color};--bubble-bg:${hexToRgba(cb.color, 0.10)};`;
+      const spec = frameStyleSpecSafe(cb);
+      bubbleClass += ' custom-bubble ' + spec.cls;
+      bubbleStyle = `--bubble-border:${cb.color};--bubble-bg:${hexToRgba(cb.color, 0.10)};` + spec.style;
     }
   }
 
@@ -1643,19 +2151,69 @@ function renderMessageHtml(msg) {
   const recallBtn = isSelf ? `<span class="message-recall" data-msg-id="${msg.id}" title="撤回消息">撤回</span>` : '';
 
   let contentHtml;
-  if (msg.type === 'code') {
+  if (msg.type === 'redpacket') {
+    contentHtml = redpacketHtml(msg);
+  } else if (msg.type === 'code') {
     contentHtml = '<pre class="code-block">' + escapeHtml(msg.content) + '</pre>';
   } else if (msg.type === 'image') {
     // 图片点击在客户端内放大预览（不再新开浏览器标签，避免 Edge/360 报毒）
     contentHtml = '<img class="chat-image" src="' + escapeHtml(msg.content) + '" alt="图片" loading="lazy" onload="onChatImageLoad(this)" data-img-src="' + escapeHtml(msg.content) + '">';
   } else if (msg.type === 'video') {
     contentHtml = '<video class="chat-video" src="' + escapeHtml(msg.content) + '" controls preload="metadata" playsinline></video>';
+  } else if (msg.type === 'audio') {
+    // 语音/音频消息：外链或上传的音频 URL，浏览器原生播放器
+    contentHtml = '<div class="chat-audio-wrap"><span class="audio-tag">🎵 语音</span>'
+      + '<audio class="chat-audio" src="' + escapeHtml(msg.content) + '" controls preload="metadata"></audio></div>';
   } else if (msg.type === 'bilibili') {
     // B站视频：官方 iframe 播放器（16:9 自适应，可全屏）
     contentHtml = '<iframe class="chat-bilibili" src="' + escapeHtml(ensureNoDanmaku(msg.content)) + '" scrolling="no" frameborder="0" framespacing="0" allowfullscreen="true" referrerpolicy="no-referrer"></iframe>';
+  } else if (msg.type === 'markdown') {
+    // Markdown 消息：走安全解析（所有内容转义，兼容 @ / #悄悄话 / 自动链接）
+    contentHtml = '<div class="md-body">' + ((typeof parseMarkdown === 'function')
+      ? parseMarkdown(msg.content, usernamesSet)
+      : parseRichContent(msg.content, usernamesSet)) + '</div>'; // 旧缓存兜底
+  } else if (msg.type === 'file') {
+    let meta = null;
+    try {
+      const parsed = JSON.parse(msg.content);
+      // 文件 URL 必须来自本站，避免数据库里被塞入 javascript: / 钓鱼外链
+      const u = new URL(parsed.url, window.location.href);
+      if (u.origin === window.location.origin) meta = parsed;
+    } catch (e) { meta = null; }
+    if (!meta) {
+      contentHtml = parseRichContent(msg.content, usernamesSet);
+    } else {
+      const ext = String(meta.ext || '').toLowerCase();
+      const isHtml = ext === 'html' || ext === 'htm';
+      const isMd = ext === 'md' || ext === 'markdown';
+      const icon = isHtml ? 'H' : (isMd ? 'M' : (['zip', 'rar', '7z', 'tar', 'gz'].includes(ext) ? '包' : '文'));
+      const label = isHtml ? 'HTML 预览' : (isMd ? 'Markdown 预览' : '文件');
+      const fileName = String(meta.name || ('文件.' + ext));
+      const downloadUrl = meta.url + (meta.url.includes('?') ? '&' : '?') + 'download=' + encodeURIComponent(fileName);
+      contentHtml = `
+        <div class="chat-file-card">
+          <div class="chat-file-head">
+            <div class="chat-file-icon">${escapeHtml(icon)}</div>
+            <div class="chat-file-info">
+              <div class="chat-file-name" title="${escapeHtml(fileName)}">${escapeHtml(fileName)}</div>
+              <div class="chat-file-meta">${escapeHtml(label)} · ${escapeHtml(formatFileSize(meta.size || 0))}</div>
+            </div>
+            <a class="chat-file-download" href="${escapeHtml(downloadUrl)}" download="${escapeHtml(fileName)}">下载</a>
+          </div>
+          ${(isHtml || isMd)
+            ? `<div class="chat-file-preview" data-preview-state="pending" data-file-url="${escapeHtml(meta.url)}" data-file-ext="${escapeHtml(ext)}">预览加载中...</div>`
+            : ''}
+        </div>
+      `;
+    }
   } else {
     contentHtml = parseRichContent(msg.content, usernamesSet);
   }
+
+  const saveLinkInfo = extractSaveLink(msg);
+  const saveLinkBtn = saveLinkInfo
+    ? `<button type="button" class="msg-save-link" data-save-link-msg="${escapeHtml(msg.id)}" title="存入我的链接夹">📌 存链接</button>`
+    : '';
 
   return `
     <div class="message ${isSelf ? 'self' : ''} ${msg.type === 'broadcast' ? 'broadcast' : ''}">
@@ -1664,8 +2222,9 @@ function renderMessageHtml(msg) {
         <div class="message-meta">
           <span class="message-name" data-tip-user="${msg.senderId}" style="${senderNameColor ? 'color:' + senderNameColor + ';' : ''}">${escapeHtml(displayName)}</span>
           <span>${formatTime(msg.timestamp)}</span>
+          ${saveLinkBtn}
         </div>
-        <div class="${bubbleClass}" style="${bubbleStyle}">
+        <div class="${bubbleClass}${isRedpacket ? ' redpacket-wrap' : ''}" style="${isRedpacket ? '' : bubbleStyle}">
           ${prefix}${contentHtml}
           ${deleteBtn}
           ${recallBtn}
@@ -1673,6 +2232,27 @@ function renderMessageHtml(msg) {
       </div>
     </div>
   `;
+}
+
+/**
+ * 服务端因违禁词自动禁言后的统一处理：
+ * 立刻同步本地禁言状态、重绘输入框 / 工单锁，不等下一轮轮询。
+ * @returns {boolean} err 是否属于违禁词拦截
+ */
+async function onAutoMuteError(err) {
+  const msg = String((err && err.message) || '');
+  if (!msg.includes('违禁词')) return false;
+  try {
+    const muteUntil = await CloudDB.getMuteUntil(currentUser.id);
+    currentUser.muteUntil = muteUntil;
+    setCurrentUser(currentUser);
+    if (activeTab === 'all' && activeChatId) {
+      await selectChat(activeChatId); // 重绘禁言提示并锁住输入框
+    } else if (activeTab === 'tickets') {
+      updateTicketMuteState();
+    }
+  } catch (e) { /* 同步失败由定时轮询兜底 */ }
+  return true;
 }
 
 async function sendMessage() {
@@ -1713,20 +2293,17 @@ async function sendMessage() {
       return;
     }
 
-    let finalContent = content;
-    if (hasBannedWord(content)) {
-      finalContent = randomBattlePoem();
-      showToast('消息包含违禁词，已替换成一句战场诗');
-    }
+    // 原文提交：违禁词由服务端权威判定并自动禁言 5 分钟，前端不再偷偷替换成诗句
     // 解析 #用户名 定向目标
-    const target = extractWhisperTarget(finalContent);
-    await CloudDB.addMessage(activeChatId, currentUser, finalContent, 'text', target ? target.targetId : '');
+    const target = extractWhisperTarget(content);
+    await CloudDB.addMessage(activeChatId, currentUser, content, 'text', target ? target.targetId : '');
     textarea.value = '';
     textarea.focus();
     forceScrollNext = true;
     await Promise.all([refreshActiveMessages(), refreshPreviews()]);
   } catch (err) {
-    showToast('发送失败：' + err.message);
+    if (await onAutoMuteError(err)) showToast(err.message);
+    else showToast('发送失败：' + err.message);
   } finally {
     sendBtn.disabled = false;
   }
@@ -1787,14 +2364,194 @@ async function sendVideo(file) {
   }
 }
 
-// ========== 网址插入图片/视频 ==========
+// ========== 语音/音频发送 ==========
 
-/** 判断一个 URL 结尾是不是视频/图片扩展名，返回 'image' | 'video' | null */
+let _recorder = null;
+let _recordStream = null;
+let _recordChunks = [];
+let _recordTimer = null;
+let _recordSeconds = 0;
+let _recordBlob = null;
+
+/** 发送音频消息（本地音频文件 / MediaRecorder 录出的 Blob） */
+async function sendAudioBlob(blob) {
+  if (!blob) return;
+  if (!currentUser.isAdmin && isUserMuted(currentUser)) {
+    showToast('你被禁言了，无法发送语音');
+    return;
+  }
+  if (blob.size > 1024 * 1024) {
+    showToast('语音/音频不能超过 1MB，可压缩后再发');
+    return;
+  }
+  showToast('语音上传中...');
+  try {
+    const url = await CloudDB.uploadChatAudio(blob);
+    await CloudDB.addMessage(activeChatId, currentUser, url, 'audio', '');
+    forceScrollNext = true;
+    await Promise.all([refreshActiveMessages(), refreshPreviews()]);
+  } catch (err) {
+    showToast('发送语音失败：' + err.message);
+  }
+}
+
+// ========== 聊天文件（≤1MB，HTML / Markdown 直接渲染） ==========
+
+/** 发送聊天文件：上传后以 type='file' 发一条带元信息 JSON 的消息 */
+async function sendChatFile(file) {
+  if (!file) return;
+  if (!currentUser.isAdmin && isUserMuted(currentUser)) {
+    showToast('你被禁言了，无法发送文件');
+    return;
+  }
+  if (file.size > 1024 * 1024) {
+    showToast('文件不能超过 1MB');
+    return;
+  }
+  showToast('文件上传中...');
+  try {
+    const meta = await CloudDB.uploadChatFile(file);
+    // 文件名原文提交，服务端检查文件名并权威禁言
+    await CloudDB.addMessage(activeChatId, currentUser, JSON.stringify({
+      name: meta.name, url: meta.url, size: meta.size, ext: meta.ext,
+    }), 'file', '');
+    forceScrollNext = true;
+    await Promise.all([refreshActiveMessages(), refreshPreviews()]);
+  } catch (err) {
+    if (await onAutoMuteError(err)) showToast(err.message);
+    else showToast('发送文件失败：' + err.message);
+  }
+}
+
+/** 打开录音弹窗；纯 HTTP 页面浏览器不给麦克风权限时给出明确降级提示 */
+function openRecordModal() {
+  if (!currentUser.isAdmin && isUserMuted(currentUser)) {
+    showToast('你被禁言了，无法发送语音');
+    return;
+  }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
+    showToast('当前页面不是 HTTPS，浏览器不允许在线录音；可用「音频文件」上传或「音频外链」');
+    return;
+  }
+  let modal = document.getElementById('recordModal');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.className = 'modal-overlay';
+    modal.id = 'recordModal';
+    modal.innerHTML = `
+      <div class="modal">
+        <h2 class="modal-title">🎤 录制语音</h2>
+        <p class="modal-desc">最长 30 秒，不超过 1MB；录完可直接发送，也可以重录</p>
+        <div class="record-status"><span class="record-dot" id="recordDot"></span><span id="recordTime">00:00</span></div>
+        <div class="modal-actions">
+          <button class="btn btn-outline" id="recordCancel">关闭</button>
+          <button class="btn btn-outline" id="recordToggle">开始录音</button>
+          <button class="btn btn-primary" id="recordSend" disabled>发送语音</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(modal);
+    modal.addEventListener('click', (e) => { if (e.target === modal) closeRecordModal(); });
+    document.getElementById('recordCancel').addEventListener('click', closeRecordModal);
+    document.getElementById('recordToggle').addEventListener('click', toggleRecord);
+    document.getElementById('recordSend').addEventListener('click', async () => {
+      const blob = _recordBlob;
+      closeRecordModal();
+      if (blob) await sendAudioBlob(blob);
+    });
+  }
+  stopRecording();
+  _recordBlob = null;
+  modal.classList.add('active');
+  document.getElementById('recordTime').textContent = '00:00';
+  document.getElementById('recordDot').classList.remove('recording');
+  document.getElementById('recordToggle').textContent = '开始录音';
+  document.getElementById('recordSend').disabled = true;
+}
+
+function closeRecordModal() {
+  stopRecording();
+  const modal = document.getElementById('recordModal');
+  if (modal) modal.classList.remove('active');
+}
+
+/** 开始 / 停止录音 */
+async function toggleRecord() {
+  const toggleBtn = document.getElementById('recordToggle');
+  const sendBtn = document.getElementById('recordSend');
+  const dot = document.getElementById('recordDot');
+  const timeEl = document.getElementById('recordTime');
+  if (_recorder && _recorder.state === 'recording') {
+    stopRecording();
+    if (toggleBtn) toggleBtn.textContent = '重新录音';
+    if (sendBtn) sendBtn.disabled = !_recordBlob;
+    return;
+  }
+  try {
+    _recordStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    // 优先 opus 编码（体积小、通用），不支持就用浏览器默认
+    const candidates = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/mp4'];
+    const mime = candidates.find(m => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m)) || '';
+    const rec = mime ? new MediaRecorder(_recordStream, { mimeType: mime }) : new MediaRecorder(_recordStream);
+    _recorder = rec;
+    _recordChunks = [];
+    _recordBlob = null;
+    _recordSeconds = 0;
+    if (timeEl) timeEl.textContent = '00:00';
+    if (dot) dot.classList.add('recording');
+    rec.ondataavailable = (e) => { if (e.data && e.data.size) _recordChunks.push(e.data); };
+    rec.onstop = () => {
+      _recordBlob = new Blob(_recordChunks, { type: rec.mimeType || 'audio/webm' });
+      clearInterval(_recordTimer);
+      releaseRecordStream();
+      const btn = document.getElementById('recordSend');
+      if (btn) btn.disabled = !_recordBlob;
+    };
+    rec.start();
+    if (toggleBtn) toggleBtn.textContent = '停止录音';
+    if (sendBtn) sendBtn.disabled = true;
+    _recordTimer = setInterval(() => {
+      _recordSeconds++;
+      const mm = String(Math.floor(_recordSeconds / 60)).padStart(2, '0');
+      const ss = String(_recordSeconds % 60).padStart(2, '0');
+      if (timeEl) timeEl.textContent = mm + ':' + ss;
+      if (_recordSeconds >= 30) toggleRecord(); // 单次最长 30 秒
+    }, 1000);
+  } catch (err) {
+    showToast('无法使用麦克风：' + (err.message || '请检查权限') + '；可改用「音频文件」上传');
+    stopRecording();
+  }
+}
+
+function releaseRecordStream() {
+  if (_recordStream) {
+    _recordStream.getTracks().forEach(t => t.stop());
+    _recordStream = null;
+  }
+}
+
+function stopRecording() {
+  clearInterval(_recordTimer);
+  _recordTimer = null;
+  if (_recorder && _recorder.state === 'recording') {
+    try { _recorder.stop(); } catch (e) { /* 忽略 */ }
+  }
+  _recorder = null;
+  releaseRecordStream();
+  const dot = document.getElementById('recordDot');
+  if (dot) dot.classList.remove('recording');
+}
+
+// ========== 网址插入图片/视频/音频 ==========
+
+/** 判断一个 URL 结尾是不是图片/视频/音频扩展名，返回 'image' | 'video' | 'audio' | null */
 function detectUrlMediaType(url) {
   try {
     const path = new URL(url).pathname.toLowerCase();
     const imgExt = /\.(png|jpe?g|gif|webp|bmp|svg|avif|ico)$/;
-    const vidExt = /\.(mp4|webm|ogg|ogv|mov|m4v)$/;
+    const audExt = /\.(mp3|wav|m4a|aac|flac|opus|oga|ogg)$/;
+    const vidExt = /\.(mp4|webm|ogv|mov|m4v)$/;
+    if (audExt.test(path)) return 'audio';
     if (vidExt.test(path)) return 'video';
     if (imgExt.test(path)) return 'image';
   } catch (e) { /* 非法 URL，返回 null */ }
@@ -1863,11 +2620,11 @@ function showUrlModal() {
     modal.id = 'urlModal';
     modal.innerHTML = `
       <div class="modal">
-        <h2 class="modal-title">插入图片 / 视频</h2>
-        <p class="modal-desc">粘贴网址自动识别：图片、视频直链，或 B站视频链接（会自动嵌入播放器）</p>
+        <h2 class="modal-title">插入图片 / 视频 / 音频</h2>
+        <p class="modal-desc">粘贴网址自动识别：图片、视频、音频直链，或 B站视频链接（会自动嵌入播放器）</p>
         <div class="form-item" style="margin:16px 0;">
           <label>网址</label>
-          <input type="text" class="input" id="urlInput" placeholder="图片 .jpg / 视频 .mp4 / B站 bilibili.com/video/..." autocomplete="off">
+          <input type="text" class="input" id="urlInput" placeholder="图片 .jpg / 视频 .mp4 / 音频 .mp3 / B站 bilibili.com/video/..." autocomplete="off">
         </div>
         <div class="form-item" style="margin:8px 0 16px;">
           <label>类型</label>
@@ -1875,6 +2632,7 @@ function showUrlModal() {
             <option value="auto">自动识别</option>
             <option value="image">图片</option>
             <option value="video">视频</option>
+            <option value="audio">音频 / 语音</option>
           </select>
         </div>
         <div class="modal-actions">
@@ -1958,7 +2716,7 @@ async function confirmUrlSend() {
   }
 
   closeUrlModal();
-  showToast(type === 'image' ? '插入图片...' : '插入视频...');
+  showToast(type === 'image' ? '插入图片...' : (type === 'audio' ? '插入音频...' : '插入视频...'));
   try {
     await CloudDB.addMessage(activeChatId, currentUser, url, type, '');
     forceScrollNext = true;
@@ -1978,7 +2736,7 @@ async function recallMessage(msgId) {
     await refreshPreviews();
     showToast('已撤回');
     // 文字类消息撤回后，把原内容填回输入框；图片消息无文字，跳过
-    if (original && original.type !== 'image' && original.content) {
+    if (original && !['image', 'video', 'audio', 'bilibili'].includes(original.type) && original.content) {
       const ta = document.getElementById('msgInput');
       if (ta) {
         ta.value = original.content;
@@ -2079,6 +2837,47 @@ async function refreshUsersGrid() {
 
 // ========== 工单 Tab ==========
 
+/** 判断是否为本站聊天图片 URL（只有本站图片才渲染成 <img>，防任意外链注入） */
+function isChatImageUrl(url) {
+  try {
+    const u = new URL(url, window.location.href);
+    return u.origin === window.location.origin &&
+      /\/storage\/v1\/object\/avatars\/chat-images\/[^/]+\.(jpe?g|png|gif|webp|bmp)$/i.test(u.pathname);
+  } catch (e) { return false; }
+}
+
+/** 把工单 content 拆成「文字正文 + 末尾图片 URL」 */
+function splitTicketContent(raw) {
+  const lines = String(raw || '').split('\n');
+  const last = lines.length ? lines[lines.length - 1].trim() : '';
+  const imageUrl = isChatImageUrl(last) ? last : '';
+  if (imageUrl) lines.pop();
+  return { text: lines.join('\n').trim(), imageUrl };
+}
+
+/** 渲染工单正文：文字保留换行转义，图片 URL 显示为图片 */
+function renderTicketContent(raw) {
+  const { text, imageUrl } = splitTicketContent(raw);
+  return (text ? escapeHtml(text).replace(/\n/g, '<br>') : '') +
+    (imageUrl ? `<img class="ticket-img" src="${escapeHtml(imageUrl)}" alt="工单图片" loading="lazy">` : '');
+}
+
+/** 设置/清除工单待提交配图预览 */
+function setTicketImage(url) {
+  ticketImageUrl = url;
+  const box = document.getElementById('ticketImagePreview');
+  if (!box) return;
+  box.hidden = false;
+  box.innerHTML = `<img src="${escapeHtml(url)}" alt="待提交图片"><button type="button" id="ticketImgRemove" title="移除图片">×</button>`;
+  document.getElementById('ticketImgRemove').addEventListener('click', clearTicketImage);
+}
+
+function clearTicketImage() {
+  ticketImageUrl = '';
+  const box = document.getElementById('ticketImagePreview');
+  if (box) { box.hidden = true; box.innerHTML = ''; }
+}
+
 /**
  * 按当前用户的禁言状态切换工单输入框（禁言期间不能提交建议）
  * 轮询到禁言状态变化时也会调用，所以这里要能重复执行
@@ -2087,14 +2886,16 @@ function updateTicketMuteState() {
   const input = document.getElementById('ticketInput');
   const submitBtn = document.getElementById('ticketSubmitBtn');
   const imeBtn = document.getElementById('ticketImeBtn');
+  const imgBtn = document.getElementById('ticketImgBtn');
   if (!input || !submitBtn) return false;
   const muted = !currentUser.isAdmin && isUserMuted(currentUser);
   input.disabled = muted;
   submitBtn.disabled = muted;
   if (imeBtn) imeBtn.disabled = muted;
+  if (imgBtn) imgBtn.disabled = muted;
   input.placeholder = muted
     ? '你被禁言了，暂时无法提交建议'
-    : '写下你的更新建议（最多 400 字）';
+    : '写下你的更新建议（最多 400 字，可附图）';
   return muted;
 }
 
@@ -2102,9 +2903,36 @@ function initTicketsPage() {
   const input = document.getElementById('ticketInput');
   const count = document.getElementById('ticketCount');
   const submitBtn = document.getElementById('ticketSubmitBtn');
+  const imgBtn = document.getElementById('ticketImgBtn');
+  const imgInput = document.getElementById('ticketImgInput');
+
+  // 切换 Tab 会重建 DOM，清空上次的待提交配图状态
+  ticketImageUrl = '';
 
   // 进入工单页时先按当前禁言状态锁住输入框（修复：禁言期间仍能发工单）
   updateTicketMuteState();
+
+  // 工单配图：选中后先上传到聊天图片桶，提交时把 URL 附在正文末尾
+  if (imgBtn && imgInput) {
+    imgBtn.addEventListener('click', () => imgInput.click());
+    imgInput.addEventListener('change', async () => {
+      const file = imgInput.files && imgInput.files[0];
+      imgInput.value = ''; // 清空，允许重复选同一张
+      if (!file) return;
+      if (file.size > 1024 * 1024) { showToast('工单图片不能超过 1MB'); return; }
+      if (!/^image\//.test(file.type)) { showToast('只能选择图片文件'); return; }
+      imgBtn.disabled = true;
+      try {
+        const url = await CloudDB.uploadChatImage(file);
+        setTicketImage(url);
+        showToast('图片已添加，点「提交」发布');
+      } catch (err) {
+        showToast('图片上传失败：' + err.message);
+      } finally {
+        updateTicketMuteState();
+      }
+    });
+  }
 
   // 麻雀输入法：明确把上屏目标指向工单输入框，避免写回已销毁的聊天输入框
   const imeBtn = document.getElementById('ticketImeBtn');
@@ -2128,17 +2956,19 @@ function initTicketsPage() {
       return;
     }
     const content = input.value.trim();
-    if (!content) { showToast('请先写下建议'); return; }
+    if (!content && !ticketImageUrl) { showToast('请写下建议或附带图片'); return; }
     if (content.length > 400) { showToast('工单最多 400 字'); return; }
     submitBtn.disabled = true;
     try {
-      await CloudDB.addTicket(currentUser, content);
+      await CloudDB.addTicket(currentUser, content, ticketImageUrl);
       input.value = '';
       count.textContent = '0';
+      clearTicketImage();
       await refreshTicketsList();
       showToast('建议已提交，等管理员审核');
     } catch (err) {
-      showToast('提交失败：' + err.message);
+      if (await onAutoMuteError(err)) showToast(err.message);
+      else showToast('提交失败：' + err.message);
     } finally {
       submitBtn.disabled = false;
     }
@@ -2196,7 +3026,7 @@ async function refreshTicketsList() {
             <span>${formatTime(t.createdAt)}</span>
             ${adopted ? '<span class="ticket-msg-badge adopted">已采纳</span>' : '<span class="ticket-msg-badge pending">待处理</span>'}
           </div>
-          <div class="ticket-msg-bubble">${escapeHtml(t.content)}</div>
+          <div class="ticket-msg-bubble">${renderTicketContent(t.content)}</div>
           ${actions}
         </div>
       </div>
@@ -2235,15 +3065,19 @@ async function withdrawTicket(ticketId) {
     showToast('已撤回');
     await refreshTicketsList();
     if (original && original.content) {
+      const parsed = splitTicketContent(original.content);
       const ta = document.getElementById('ticketInput');
       const count = document.getElementById('ticketCount');
       if (ta) {
-        ta.value = original.content;
+        ta.value = parsed.text;
         if (count) count.textContent = ta.value.length;
         updateTicketMuteState(); // 禁言期间只填内容，不解锁输入框
         ta.focus();
         ta.setSelectionRange(ta.value.length, ta.value.length);
       }
+      // 同时把配图恢复回待提交预览，方便重新编辑
+      if (parsed.imageUrl) setTicketImage(parsed.imageUrl);
+      else clearTicketImage();
     }
   } catch (err) {
     showToast('撤回失败：' + err.message);
@@ -2296,11 +3130,78 @@ function initSettingsPage() {
       else document.getElementById('bgSettingModal').classList.add('active');
     } else if (act === 'notify') {
       toggleNotify();
+    } else if (act === 'insite-notify') {
+      toggleInSiteNotify();
+    } else if (act === 'rp-takers') {
+      toggleRpTakers();
     } else if (act === 'css') {
       openCssModal();
     }
   });
-  renderNotifyState(); // 进入设置页时，把开关状态画出来
+  renderNotifyState();       // 进入设置页时，把开关状态画出来
+  renderInSiteNotifyState();
+  renderRpTakersState();
+}
+
+// ========== 站内消息弹窗开关（独立于系统通知，只控制站内卡片） ==========
+
+/** 从 localStorage 读站内消息开关，默认开启 */
+function loadInSiteNotifySetting() {
+  inSiteNotifyEnabled = localStorage.getItem('chat_insite_notify_enabled') !== '0';
+}
+
+/** 点击设置卡片：切换站内消息弹窗 */
+function toggleInSiteNotify() {
+  inSiteNotifyEnabled = !inSiteNotifyEnabled;
+  localStorage.setItem('chat_insite_notify_enabled', inSiteNotifyEnabled ? '1' : '0');
+  // 关闭时把当前还亮着的站内提醒卡片一起收掉
+  if (!inSiteNotifyEnabled) {
+    const box = document.getElementById('inSiteNotices');
+    if (box) box.remove();
+  }
+  renderInSiteNotifyState();
+}
+
+/** 把站内消息开关状态画到设置卡片上 */
+function renderInSiteNotifyState() {
+  const desc = document.getElementById('inSiteNotifyDesc');
+  const sw = document.getElementById('inSiteNotifySwitch');
+  if (!desc || !sw) return; // 不在设置页
+  desc.textContent = inSiteNotifyEnabled ? '已开启，来新消息会弹站内提醒' : '已关闭，不再弹站内提醒';
+  sw.classList.toggle('on', inSiteNotifyEnabled);
+}
+
+// ========== 红包领取者显示开关（只影响展示，不改服务端数据） ==========
+
+/** 从 localStorage 读红包领取者显示开关，默认开启 */
+function loadRpTakersSetting() {
+  showRpTakers = localStorage.getItem('chat_rp_takers_enabled') !== '0';
+}
+
+/** 点击设置卡片：切换红包领取者列表显示 */
+function toggleRpTakers() {
+  showRpTakers = !showRpTakers;
+  localStorage.setItem('chat_rp_takers_enabled', showRpTakers ? '1' : '0');
+  // 清掉消息渲染签名缓存，切回聊天 Tab 时按新开关重建红包卡片
+  const area = document.getElementById('messageArea');
+  if (area) {
+    delete area.dataset.messageCount;
+    delete area.dataset.lastMessageId;
+    delete area.dataset.recalledCount;
+    delete area.dataset.lastContentLen;
+    delete area.dataset.rpClaimedCount;
+    renderMessages(activeMessages);
+  }
+  renderRpTakersState();
+}
+
+/** 把红包领取者开关状态画到设置卡片上 */
+function renderRpTakersState() {
+  const desc = document.getElementById('rpTakersDesc');
+  const sw = document.getElementById('rpTakersSwitch');
+  if (!desc || !sw) return; // 不在设置页
+  desc.textContent = showRpTakers ? '已开启，显示谁领了红包' : '已关闭，隐藏领取者名单';
+  sw.classList.toggle('on', showRpTakers);
 }
 
 // ========== 系统通知 ==========
@@ -2340,32 +3241,27 @@ async function toggleNotify() {
   renderNotifyState();
 }
 
-/** 把通知开关状态画到设置卡片上 */
+/** 把通知开关状态画到设置卡片上（图标是 SVG，这里只更新文字与开关） */
 function renderNotifyState() {
   const desc = document.getElementById('notifyDesc');
-  const icon = document.getElementById('notifyIcon');
   const sw = document.getElementById('notifySwitch');
   if (!desc || !sw) return; // 不在设置页
 
   if (!('Notification' in window)) {
     desc.textContent = '当前浏览器不支持';
     sw.classList.remove('on');
-    if (icon) icon.textContent = '铃';
     return;
   }
   const granted = Notification.permission === 'granted';
   if (notifyEnabled && granted) {
     desc.textContent = '已开启，来新消息会弹系统通知';
     sw.classList.add('on');
-    if (icon) icon.textContent = '铃';
   } else if (notifyEnabled && !granted) {
     desc.textContent = '权限被拒绝，请在浏览器设置里允许';
     sw.classList.remove('on');
-    if (icon) icon.textContent = '铃';
   } else {
     desc.textContent = '关闭，点击开启';
     sw.classList.remove('on');
-    if (icon) icon.textContent = '铃';
   }
 }
 
@@ -2654,7 +3550,14 @@ async function checkNotify() {
 
   lastNotifiedMsgId = latest.id;
 
-  const body = latest.type === 'image' ? '[图片]' : (latest.type === 'video' ? '[视频]' : (latest.content.length > 60 ? latest.content.slice(0, 60) + '...' : latest.content));
+  const body = latest.type === 'image' ? '[图片]'
+    : latest.type === 'video' ? '[视频]'
+      : latest.type === 'audio' ? '[语音]'
+        : latest.type === 'bilibili' ? '[B站视频]'
+          : latest.type === 'markdown' ? '[MD] ' + mdPreview(latest.content)
+            : latest.type === 'file' ? '[文件] ' + fileDisplayName(latest.content)
+              : latest.type === 'redpacket' ? '[红包]'
+          : (latest.content.length > 60 ? latest.content.slice(0, 60) + '...' : latest.content);
   // 通知标题里的名字按 senderId 查当前用户名（改名后也显示新名字）
   const notifSender = usersById.get(latest.senderId);
   const notifName = (notifSender && notifSender.username) ? notifSender.username : latest.senderName;
@@ -2690,6 +3593,10 @@ function getChatDisplayName(chatId) {
 
 /** 弹出一张站内通知卡片；点卡片跳到对应聊天，6 秒后自动消失 */
 function showInSiteNotice(m) {
+  // 用户关掉「站内消息」开关后不弹卡片（系统通知不受影响）
+  if (!inSiteNotifyEnabled) return;
+  // 兜底：不是自己参与的聊天，绝不弹（防止别处调用时漏过滤）
+  if (!isMyChat(m.chatId)) return;
   let box = document.getElementById('inSiteNotices');
   if (!box) {
     box = document.createElement('div');
@@ -2704,8 +3611,12 @@ function showInSiteNotice(m) {
   const name = (sender && sender.username) ? sender.username : (m.senderName || '有人');
   const body = m.type === 'image' ? '[图片]'
     : m.type === 'video' ? '[视频]'
+      : m.type === 'audio' ? '[语音]'
       : m.type === 'bilibili' ? '[B站视频]'
-        : (String(m.content || '').length > 40 ? String(m.content).slice(0, 40) + '…' : String(m.content || ''));
+        : m.type === 'markdown' ? '[MD] ' + mdPreview(m.content)
+          : m.type === 'file' ? '[文件] ' + fileDisplayName(m.content)
+            : m.type === 'redpacket' ? '[红包]'
+          : (String(m.content || '').length > 40 ? String(m.content).slice(0, 40) + '…' : String(m.content || ''));
 
   const card = document.createElement('div');
   card.className = 'in-site-notice';
@@ -2742,7 +3653,8 @@ function showInSiteNotice(m) {
   setTimeout(() => card.remove(), 6000);
 }
 
-/** 站内新消息检测：不依赖浏览器通知权限，HTTP 下也能弹；后台标签页也跑 */
+/** 站内新消息检测：不依赖浏览器通知权限，HTTP 下也能弹；后台标签页也跑
+ *  即使开关关闭也照常维护去重集合，避免重新开启后一次性补弹一堆历史消息 */
 async function checkInSiteNotify() {
   let recent;
   try {
@@ -2754,10 +3666,12 @@ async function checkInSiteNotify() {
     if (!m || !m.id || inSiteKnownMsgIds.has(m.id)) return;
     inSiteKnownMsgIds.add(m.id);
     if (!inSiteInit) return; // 首次只记录历史消息，避免一进页面就弹一堆
+    // 只通知自己参与的聊天：别人私聊/没加入的群聊一律不弹（修复重大隐私 Bug）
+    if (!isMyChat(m.chatId)) return;
     fresh.push(m);
   });
   if (!inSiteInit) inSiteInit = true;
-  if (fresh.length === 0) return;
+  if (fresh.length === 0 || !inSiteNotifyEnabled) return;
 
   // 每个聊天只弹最新一条，最多 3 张卡片
   const byChat = new Map();
@@ -2881,6 +3795,85 @@ function initBioModal() {
   });
 }
 
+// ========== 任务中心（完成互动，赢取限定头像框） ==========
+
+async function renderTasksPage() {
+  const grid = document.getElementById('tasksGrid');
+  if (!grid) return;
+  let state = {}, customs = [];
+  try {
+    const [res, customList] = await Promise.all([
+      CloudDB.getTaskState(currentUser.id),
+      CloudDB.getCustomFrames()
+    ]);
+    state = res.tasks || {};
+    customs = customList || [];
+  } catch (err) {
+    grid.innerHTML = '<div class="ticket-empty">加载失败：' + escapeHtml(err.message) + '</div>';
+    return;
+  }
+
+  const initial = escapeHtml(currentUser.username.charAt(0).toUpperCase());
+  grid.innerHTML = TASK_ITEMS.map(t => {
+    const st = state[t.id] || {};
+    const done = !!st.done;
+    const claimed = !!st.claimed;
+    // 奖励可能是内置框，也可能是管理员已上架的自定义头像框
+    const builtin = FRAME_ITEMS.find(f => f.id === t.reward);
+    const custom = builtin ? null : customs.find(f => f.id === t.reward && f.type === 'avatar');
+    const frameName = builtin ? builtin.name : (custom ? custom.name : '限定头像框');
+    const demoHtml = custom
+      ? customFrameWrap(`<div class="shop-avatar-demo" style="background:${roleAvatarColor(currentUser)};">${initial}</div>`, custom)
+      : `<div class="shop-avatar-demo avatar-frame-${escapeHtml(t.reward)}">${initial}</div>`;
+    return `
+      <div class="task-card ${claimed ? 'claimed' : (done ? 'ready' : '')}">
+        <div class="task-card-top">
+          <div class="task-icon">${escapeHtml(t.icon)}</div>
+          <div class="task-info">
+            <div class="task-title">${escapeHtml(t.title)}</div>
+            <div class="task-desc">${escapeHtml(t.desc)}</div>
+          </div>
+          <span class="task-status-badge">${claimed ? '已领取' : (done ? '可领取' : '进行中')}</span>
+        </div>
+        <div class="task-reward">
+          ${demoHtml}
+          <div class="task-reward-text">
+            <div class="task-reward-label">限定头像框</div>
+            <div class="task-reward-name">${escapeHtml(frameName)}</div>
+          </div>
+          <button class="shop-buy-btn ${claimed ? 'owned' : ''}" data-claim-task="${t.id}"
+                  ${claimed || !done ? 'disabled' : ''}>
+            ${claimed ? '已领取' : (done ? '领取奖励' : '未完成')}
+          </button>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  grid.onclick = async (e) => {
+    const btn = e.target.closest('[data-claim-task]');
+    if (!btn || btn.disabled) return;
+    btn.disabled = true;
+    try {
+      const res = await CloudDB.claimTask(currentUser.id, btn.dataset.claimTask);
+      if (!res.ok) { showToast(res.msg || '领取失败'); await renderTasksPage(); return; }
+      const owned = Array.isArray(currentUser.ownedFrames) ? currentUser.ownedFrames.slice() : [];
+      if (res.frame && !owned.includes(res.frame)) owned.push(res.frame);
+      currentUser.ownedFrames = owned;
+      setCurrentUser(currentUser);
+      renderHeaderIdentity();
+      showToast('已解锁限定头像框，去商店即可佩戴');
+      await renderTasksPage();
+    } catch (err) {
+      showToast('领取失败：' + err.message);
+      btn.disabled = false;
+    }
+  };
+
+  const refreshBtn = document.getElementById('tasksRefreshBtn');
+  if (refreshBtn) refreshBtn.onclick = () => renderTasksPage();
+}
+
 // ========== 金币商店 ==========
 
 async function renderShopPage() {
@@ -2888,8 +3881,8 @@ async function renderShopPage() {
   const coinsEl = document.getElementById('shopCoins');
   if (!grid) return;
 
-  // 先刷新自定义框缓存，渲染头像框/消息框商品时要用
-  await refreshCustomFrames();
+  // 先刷新自定义框缓存和头像框价格表，渲染商品时要用
+  await Promise.all([refreshCustomFrames(), refreshFramePrices()]);
 
   const coins = currentUser.coins || 0;
   if (coinsEl) coinsEl.textContent = '我的金币：' + formatCoins(coins);
@@ -2916,19 +3909,27 @@ async function renderShopPage() {
 
   let html = '';
 
-  // 头像框商品
+  // 头像框商品（价格由管理员单独设置，-1 为不可购买）
+  const frameCardPriceText = (price, owned, limited) => owned ? '已拥有'
+    : (limited ? '任务限定' : (price === -1 ? '不可购买' : (price === 0 ? '免费' : price + ' 金币')));
+  const frameCardBtnText = (price, owned, wearing, limited) => wearing ? '佩戴中'
+    : (owned ? '佩戴' : (limited ? '任务获得' : (price === -1 ? '不可购买' : (price === 0 ? '免费领取' : '购买'))));
+
   FRAME_ITEMS.forEach(item => {
     const owned = ownedFrames.includes(item.id);
     const wearing = wearingFrame === item.id;
+    // 限定框恒不可购买，只能做任务解锁；已拥有时可正常佩戴
+    const price = item.limited ? -1 : framePriceOf(item.id);
+    const unavailable = price === -1 && !owned;
     html += `
-      <div class="shop-card ${owned ? 'owned' : ''}">
+      <div class="shop-card ${owned ? 'owned' : ''} ${unavailable ? 'unavailable' : ''}">
         <div class="shop-card-preview">
           <div class="shop-avatar-demo avatar-frame-${item.id}">${escapeHtml(currentUser.username.charAt(0).toUpperCase())}</div>
         </div>
         <div class="shop-card-name">${escapeHtml(item.name)}</div>
-        <div class="shop-card-price">${owned ? '已拥有' : (FRAME_PRICE + ' 金币')}</div>
-        <button class="shop-buy-btn ${wearing ? 'owned' : ''}" data-item="${item.id}" ${wearing ? 'disabled' : ''}>
-          ${wearing ? '佩戴中' : (owned ? '佩戴' : '购买')}
+        <div class="shop-card-price">${frameCardPriceText(price, owned, item.limited)}</div>
+        <button class="shop-buy-btn ${wearing ? 'owned' : ''}" data-item="${item.id}" ${wearing || unavailable ? 'disabled' : ''}>
+          ${frameCardBtnText(price, owned, wearing, item.limited)}
         </button>
       </div>
     `;
@@ -2938,14 +3939,16 @@ async function renderShopPage() {
   customFramesList.filter(f => f.type === 'avatar').forEach(item => {
     const owned = ownedFrames.includes(item.id);
     const wearing = wearingFrame === item.id;
+    const price = framePriceOf(item.id);
+    const unavailable = price === -1 && !owned;
     const demoInner = `<div class="shop-avatar-demo" style="background:${roleAvatarColor(currentUser)};">${escapeHtml(currentUser.username.charAt(0).toUpperCase())}</div>`;
     html += `
-      <div class="shop-card ${owned ? 'owned' : ''}">
+      <div class="shop-card ${owned ? 'owned' : ''} ${unavailable ? 'unavailable' : ''}">
         <div class="shop-card-preview">${customFrameWrap(demoInner, item)}</div>
         <div class="shop-card-name">${escapeHtml(item.name)}</div>
-        <div class="shop-card-price">${owned ? '已拥有' : (FRAME_PRICE + ' 金币')}</div>
-        <button class="shop-buy-btn ${wearing ? 'owned' : ''}" data-item="${item.id}" data-kind="avatar" ${wearing ? 'disabled' : ''}>
-          ${wearing ? '佩戴中' : (owned ? '佩戴' : '购买')}
+        <div class="shop-card-price">${frameCardPriceText(price, owned)}</div>
+        <button class="shop-buy-btn ${wearing ? 'owned' : ''}" data-item="${item.id}" data-kind="avatar" ${wearing || unavailable ? 'disabled' : ''}>
+          ${frameCardBtnText(price, owned, wearing)}
         </button>
       </div>
     `;
@@ -2997,10 +4000,11 @@ async function renderShopPage() {
   customFramesList.filter(f => f.type === 'bubble').forEach(item => {
     const owned = ownedBubbles.includes(item.id);
     const wearing = wearingBubble === item.id;
+    const bSpec = frameStyleSpecSafe(item);
     html += `
       <div class="shop-card ${owned ? 'owned' : ''}">
         <div class="shop-card-preview">
-          <div class="shop-bubble-demo" style="--bubble-border:${item.color};--bubble-bg:${hexToRgba(item.color, 0.12)};">聊</div>
+          <div class="shop-bubble-demo custom-bubble ${bSpec.cls}" style="--bubble-border:${item.color};--bubble-bg:${hexToRgba(item.color, 0.12)};${bSpec.style}">聊</div>
         </div>
         <div class="shop-card-name">${escapeHtml(item.name)}</div>
         <div class="shop-card-price">${owned ? '已拥有' : (BUBBLE_PRICE + ' 金币')}</div>
@@ -3034,14 +4038,19 @@ async function renderShopPage() {
     const price = item === 'admin-day' ? ADMIN_DAY_PRICE
       : (item === 'rename-card' ? RENAME_CARD_PRICE
         : (item === 'cool-login' ? COOL_LOGIN_PRICE
-          : (kind === 'bubble' ? BUBBLE_PRICE : FRAME_PRICE)));
+          : (kind === 'bubble' ? BUBBLE_PRICE
+            : (FRAME_ITEMS.some(f => f.id === item && f.limited) ? -1 : framePriceOf(item)))));
     // 已拥有的不扣金币，无需确认；未拥有的（购买）才确认
     const isOwnedNoCost =
       (item === 'cool-login' && currentUser.coolLogin) ||
       (kind === 'bubble'
         ? (currentUser.ownedBubbles || []).includes(item)
         : ((currentUser.ownedFrames || []).includes(item) && item !== 'admin-day' && item !== 'rename-card'));
-    if (!isOwnedNoCost && !confirm('确定花 ' + price + ' 金币购买「' + label + '」吗？')) return;
+    // 价格 -1：前端双保险，直接拦截购买
+    if (!isOwnedNoCost && price === -1) { showToast('该头像框暂不可购买'); return; }
+    if (!isOwnedNoCost && !confirm(price === 0
+      ? '确定免费领取「' + label + '」吗？'
+      : '确定花 ' + price + ' 金币购买「' + label + '」吗？')) return;
 
     try {
       const res = kind === 'bubble'
@@ -3457,12 +4466,12 @@ async function renderStockPanel() {
         </div>
       </div>
 
-      <div class="stock-tip">股价每天波动一次（10~20 之间）</div>
+      <div class="stock-tip">股价每天波动一次（5~30 之间）</div>
       ${currentUser.isSuperAdmin ? `
       <div class="stock-admin">
         <div class="stock-admin-label">大管理调价</div>
         <div class="stock-admin-row">
-          <input type="number" class="stock-admin-input" id="stockAdminInput" min="10" max="20" step="0.1" placeholder="10~20">
+          <input type="number" class="stock-admin-input" id="stockAdminInput" min="10" max="20" step="0.1" placeholder="5~30">
           <button class="stock-btn admin" id="stockAdminBtn">设定股价</button>
         </div>
       </div>` : ''}
@@ -3603,30 +4612,43 @@ function renderProfilePage() {
   const online = isUserOnline(currentUser);
 
   wrap.innerHTML = `
-    <div class="profile-card">
-      ${avatarHtml(currentUser, 'profile-avatar')}
-      <div class="profile-name" style="color:${roleNameColor(currentUser)};">${escapeHtml(currentUser.username)}</div>
-      <div class="profile-role" style="background:${roleAvatarColor(currentUser)};color:#fff;">${roleName(currentUser)}</div>
-      <div class="profile-divider"></div>
-      <div class="profile-row">
-        <span>金币</span>
-        <span class="profile-row-value" style="color:#d48806;">${formatCoins(coins)}</span>
+    <div class="profile-layout">
+      <div class="profile-card">
+        ${avatarHtml(currentUser, 'profile-avatar')}
+        <div class="profile-name" style="color:${roleNameColor(currentUser)};">${escapeHtml(currentUser.username)}</div>
+        <div class="profile-role" style="background:${roleAvatarColor(currentUser)};color:#fff;">${roleName(currentUser)}</div>
+        <div class="profile-divider"></div>
+        <div class="profile-row">
+          <span>金币</span>
+          <span class="profile-row-value" style="color:#d48806;">${formatCoins(coins)}</span>
+        </div>
+        <div class="profile-row">
+          <span>注册时间</span>
+          <span class="profile-row-value">${formatDate(currentUser.createdAt)}</span>
+        </div>
+        <div class="profile-row">
+          <span>在线状态</span>
+          <span class="profile-row-value" style="color:${online ? 'var(--primary)' : '#999'};">${online ? '在线' : '离线'}</span>
+        </div>
+        <div class="profile-bio" id="profileBio">
+          ${currentUser.bio ? escapeHtml(currentUser.bio) : '<span class="profile-bio-empty">还没有简介，点下面写一句吧</span>'}
+        </div>
+        <div class="profile-actions">
+          <button class="btn btn-outline" id="profileBioBtn" style="width:100%;">${currentUser.bio ? '编辑简介' : '添加简介'}</button>
+          <button class="btn btn-primary" id="profileSignInBtn" style="width:100%;" ${isSignedToday() ? 'disabled' : ''}>${isSignedToday() ? '今日已签到' : '每日签到（+2 金币）'}</button>
+          <button class="btn btn-outline" id="profileLogoutBtn" style="width:100%;">退出登录</button>
+        </div>
       </div>
-      <div class="profile-row">
-        <span>注册时间</span>
-        <span class="profile-row-value">${formatDate(currentUser.createdAt)}</span>
-      </div>
-      <div class="profile-row">
-        <span>在线状态</span>
-        <span class="profile-row-value" style="color:${online ? 'var(--primary)' : '#999'};">${online ? '在线' : '离线'}</span>
-      </div>
-      <div class="profile-bio" id="profileBio">
-        ${currentUser.bio ? escapeHtml(currentUser.bio) : '<span class="profile-bio-empty">还没有简介，点下面写一句吧</span>'}
-      </div>
-      <div class="profile-actions">
-        <button class="btn btn-outline" id="profileBioBtn" style="width:100%;">${currentUser.bio ? '编辑简介' : '添加简介'}</button>
-        <button class="btn btn-primary" id="profileSignInBtn" style="width:100%;" ${isSignedToday() ? 'disabled' : ''}>${isSignedToday() ? '今日已签到' : '每日签到（+2 金币）'}</button>
-        <button class="btn btn-outline" id="profileLogoutBtn" style="width:100%;">退出登录</button>
+      <div class="links-panel" id="linksPanel">
+        <div class="links-header">
+          <div>
+            <div class="links-title">链接夹 <span class="links-count" id="linksCount">0</span></div>
+            <div class="links-sub">收藏常用网址，跟着账号同步</div>
+          </div>
+          <button class="btn btn-primary btn-sm" id="linksAddBtn">＋ 添加链接</button>
+        </div>
+        <input type="text" class="input links-search" id="linksSearch" placeholder="搜索标题或网址..." autocomplete="off">
+        <div class="links-list" id="linksList"></div>
       </div>
     </div>
   `;
@@ -3649,6 +4671,187 @@ function renderProfilePage() {
       window.location.href = 'index.html';
     }
   });
+
+  // 链接夹
+  document.getElementById('linksAddBtn').addEventListener('click', () => showLinkModal());
+  document.getElementById('linksSearch').addEventListener('input', () => paintUserLinks(getCachedUserLinks()));
+  renderLinksPanel();
+}
+
+// ========== 我的：链接夹 ==========
+
+let userLinksCache = { userId: '', list: [] };
+
+function getCachedUserLinks() {
+  return currentUser && userLinksCache.userId === currentUser.id ? userLinksCache.list : [];
+}
+
+function setCachedUserLinks(list) {
+  userLinksCache = { userId: currentUser ? currentUser.id : '', list: list || [] };
+}
+
+/** 把链接列表画到面板里（支持搜索过滤） */
+function paintUserLinks(items) {
+  const listEl = document.getElementById('linksList');
+  const countEl = document.getElementById('linksCount');
+  if (!listEl) return;
+  if (countEl) countEl.textContent = items.length;
+  const kw = (document.getElementById('linksSearch')?.value || '').trim().toLowerCase();
+  const shown = kw ? items.filter(it => (it.title + ' ' + it.url).toLowerCase().includes(kw)) : items;
+  if (!shown.length) {
+    listEl.innerHTML = '<div class="link-empty">' +
+      (items.length ? '没有找到匹配的链接' : '还没有收藏链接，点「＋ 添加链接」放一个吧') + '</div>';
+    return;
+  }
+  listEl.innerHTML = shown.map(it => {
+    let host = '';
+    try { host = new URL(it.url).hostname.replace(/^www\./, ''); } catch (e) { host = it.url; }
+    const initial = escapeHtml((it.title || host || '链').charAt(0).toUpperCase());
+    return `
+      <div class="link-item" data-link-id="${escapeHtml(it.id)}">
+        <div class="link-icon">${initial}</div>
+        <div class="link-info">
+          <div class="link-title" title="${escapeHtml(it.title)}">${escapeHtml(it.title)}</div>
+          <div class="link-url" title="${escapeHtml(it.url)}">${escapeHtml(host)}</div>
+        </div>
+        <div class="link-actions">
+          <button type="button" class="link-btn" data-link-act="open" title="打开链接">打开</button>
+          <button type="button" class="link-btn" data-link-act="edit" title="编辑">改</button>
+          <button type="button" class="link-btn danger" data-link-act="delete" title="删除">删</button>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+/** 拉取云端链接夹并渲染 */
+async function renderLinksPanel() {
+  const listEl = document.getElementById('linksList');
+  if (!listEl || !currentUser) return;
+  const uid = currentUser.id;
+  const cached = getCachedUserLinks();
+  if (cached.length || userLinksCache.userId === uid) paintUserLinks(cached);
+  else listEl.innerHTML = '<div class="link-empty">加载中...</div>';
+
+  // 事件委托：DOM 重建后只需绑定一次
+  listEl.onclick = async (e) => {
+    const btn = e.target.closest('[data-link-act]');
+    if (!btn) return;
+    const card = btn.closest('[data-link-id]');
+    const id = card && card.dataset.linkId;
+    const act = btn.dataset.linkAct;
+    const item = getCachedUserLinks().find(x => x.id === id);
+    if (!item || !currentUser) { showToast('找不到这个链接'); return; }
+    const uid = currentUser.id;
+
+    if (act === 'open') {
+      // 站内同源链接在当前标签打开：登录态在 sessionStorage，noopener 新标签会丢登录态被踢回登录页；
+      // 群聊邀请链接 ?invite=... 由 handleInviteFromUrl() 自动加群并切到该群。
+      // 外站链接仍新开标签并带 noopener,noreferrer 防 opener 泄漏。
+      try {
+        const u = new URL(item.url, window.location.href);
+        if (u.origin === window.location.origin) {
+          window.location.href = u.href;
+          return;
+        }
+      } catch (e) { showToast('网址无效'); return; }
+      window.open(item.url, '_blank', 'noopener,noreferrer');
+    } else if (act === 'edit') {
+      showLinkModal(item);
+    } else if (act === 'delete') {
+      if (!confirm('确定从链接夹删除「' + item.title + '」？')) return;
+      btn.disabled = true;
+      try {
+        const res = await CloudDB.removeUserLink(uid, id);
+        if (!res.ok) { showToast(res.msg || '删除失败'); btn.disabled = false; return; }
+        setCachedUserLinks(res.list);
+        paintUserLinks(res.list);
+        showToast('已删除');
+      } catch (err) {
+        showToast('删除失败：' + err.message);
+        btn.disabled = false;
+      }
+    }
+  };
+
+  try {
+    const list = await CloudDB.getUserLinks(uid);
+    if (!currentUser || currentUser.id !== uid) return; // 期间切了用户，丢弃旧结果
+    setCachedUserLinks(list);
+    paintUserLinks(list);
+  } catch (err) {
+    if (!getCachedUserLinks().length) {
+      listEl.innerHTML = '<div class="link-empty">加载失败：' + escapeHtml(err.message) + '</div>';
+    }
+  }
+}
+
+/** 添加 / 编辑链接弹窗 */
+function showLinkModal(item) {
+  let modal = document.getElementById('linkModal');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.className = 'modal-overlay';
+    modal.id = 'linkModal';
+    modal.innerHTML = `
+      <div class="modal" style="width:420px;">
+        <h2 class="modal-title" id="linkModalTitle">添加链接</h2>
+        <p class="modal-desc">网址仅支持 http / https，最多放 100 条</p>
+        <div class="form-item" style="margin:16px 0;">
+          <label>名称（可留空，默认用域名）</label>
+          <input type="text" class="input" id="linkTitleInput" maxlength="40" placeholder="例如：鹦鹉论坛 / 学习资料" autocomplete="off">
+        </div>
+        <div class="form-item" style="margin:8px 0 16px;">
+          <label>网址</label>
+          <input type="text" class="input" id="linkUrlInput" maxlength="500" placeholder="https://example.com" autocomplete="off">
+        </div>
+        <div class="modal-actions">
+          <button class="btn btn-outline" id="linkCancel">取消</button>
+          <button class="btn btn-primary" id="linkConfirm">保存</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(modal);
+    modal.addEventListener('click', (e) => { if (e.target === modal) closeLinkModal(); });
+    document.getElementById('linkCancel').addEventListener('click', closeLinkModal);
+    document.getElementById('linkConfirm').addEventListener('click', confirmLinkSave);
+    modal.addEventListener('keydown', (e) => { if (e.key === 'Enter') confirmLinkSave(); });
+  }
+  modal.dataset.editId = item ? item.id : '';
+  document.getElementById('linkModalTitle').textContent = item ? '编辑链接' : '添加链接';
+  document.getElementById('linkTitleInput').value = item ? item.title : '';
+  document.getElementById('linkUrlInput').value = item ? item.url : '';
+  modal.classList.add('active');
+  setTimeout(() => document.getElementById('linkTitleInput').focus(), 100);
+}
+
+function closeLinkModal() {
+  const modal = document.getElementById('linkModal');
+  if (modal) modal.classList.remove('active');
+}
+
+async function confirmLinkSave() {
+  if (!currentUser) return;
+  const modal = document.getElementById('linkModal');
+  const title = document.getElementById('linkTitleInput').value.trim();
+  const url = document.getElementById('linkUrlInput').value.trim();
+  const editId = modal.dataset.editId || '';
+  const btn = document.getElementById('linkConfirm');
+  btn.disabled = true;
+  try {
+    const res = editId
+      ? await CloudDB.updateUserLink(currentUser.id, editId, title, url)
+      : await CloudDB.addUserLink(currentUser.id, title, url);
+    if (!res.ok) { showToast(res.msg || '保存失败'); return; }
+    setCachedUserLinks(res.list);
+    paintUserLinks(res.list);
+    closeLinkModal();
+    showToast(editId ? '已更新链接' : '已加入链接夹');
+  } catch (err) {
+    showToast('保存失败：' + err.message);
+  } finally {
+    btn.disabled = false;
+  }
 }
 
 // ========== 个人主页弹窗（用户列表点击查看他人资料） ==========
@@ -3722,6 +4925,8 @@ function showProfileModal(userId) {
 function initTransferPage() {
   const btn = document.getElementById('transferRefreshBtn');
   if (btn) btn.addEventListener('click', () => refreshTransferChannels());
+  // 进入文件 Tab 时清理上传超过 3 天未领取的通道（原独立文件页的逻辑已并入此处）
+  CloudDB.cleanExpiredChannels().catch(() => {});
 }
 
 /**
@@ -3869,12 +5074,7 @@ function initBroadcast() {
     if (text.length > 200) { showToast('广播最多 200 个字，当前 ' + text.length + ' 字'); return; }
     sendBtn.disabled = true;
     try {
-      let finalText = text;
-      if (hasBannedWord(text)) {
-        finalText = randomBattlePoem();
-        showToast('广播包含违禁词，已替换成一句战场诗');
-      }
-      await CloudDB.addMessage('all', currentUser, finalText, 'broadcast');
+      await CloudDB.addMessage('all', currentUser, text, 'broadcast');
       modal.classList.remove('active');
       textarea.value = '';
       showToast('广播已发送');
@@ -3882,7 +5082,8 @@ function initBroadcast() {
         await Promise.all([refreshActiveMessages(), refreshPreviews()]);
       }
     } catch (err) {
-      showToast('广播发送失败：' + err.message);
+      if (await onAutoMuteError(err)) showToast(err.message);
+      else showToast('广播发送失败：' + err.message);
     } finally {
       sendBtn.disabled = false;
     }
@@ -3932,7 +5133,7 @@ function applyChatBackground(s) {
     : (s.type === 'preset' && BG_PRESETS[s.value] ? BG_PRESETS[s.value].css : '');
 
   // 找当前 Tab 主区域对应的可设背景元素（商店/设置此前漏掉，导致换背景后无效果）
-  const targets = ['#chatMain', '#usersPage', '#ticketsList', '#profilePage', '.transfer-page', '.shop-page', '.settings-page'];
+  const targets = ['#chatMain', '#usersPage', '#ticketsList', '#profilePage', '.transfer-page', '.shop-page', '.tasks-page', '.settings-page'];
   targets.forEach(sel => {
     const el = document.querySelector(sel);
     if (el) el.style.background = styleVal;
