@@ -761,18 +761,29 @@ const CloudDB = {
    * 支持两种密钥：当前密钥 / 永久密钥（救援用，忘记当前密钥时靠它）
    * @returns {{ok: boolean, msg?: string}}
    */
+  /**
+   * 挑选「管理员登录」使用的专用账号：
+   * 固定优先 username='管理员' 的大管理号，避免线上有多个大管理时
+   * 误登进某个同学自己的账号，或改密钥时把别人的密码覆盖掉。
+   * 兼容旧数据：没有专用号时退回第一个大管理。
+   */
+  _pickLoginAdmin(rows) {
+    const isSuper = (u) => (u.role || (u.is_admin ? 'super_admin' : 'user')) === 'super_admin';
+    return rows.find(u => u.username === '管理员' && isSuper(u))
+      || rows.find(isSuper)
+      || rows[0]
+      || null;
+  },
+
   async loginAdmin(key) {
     const adminKey = await this.getAdminKey();
     if (key !== adminKey) {
       return { ok: false, msg: '密钥错误' };
     }
 
-    // 查找已有管理员账号（优先大管理，避免多管理员时取错）
+    // 查找专用的「管理员」大管理账号（不再随手取第一个大管理）
     let rows = await MF.request('GET', 'users', 'is_admin=eq.true&limit=100');
-    let admin = null;
-    if (rows.length > 0) {
-      admin = rows.find(u => (u.role || (u.is_admin ? 'super_admin' : 'user')) === 'super_admin') || rows[0];
-    }
+    let admin = this._pickLoginAdmin(rows);
     if (!admin) {
       // 首次创建：密钥登录的管理员身份为「大管理」
       rows = await this._insertUser({
@@ -811,9 +822,9 @@ const CloudDB = {
         key: 'admin_key', value: newKey,
       });
     }
-    // 同步管理员账号的密码，保持一致（优先大管理）
+    // 同步专用「管理员」账号的密码，保持一致（不碰其他大管理的私人账号）
     const rows = await MF.request('GET', 'users', 'is_admin=eq.true&limit=100');
-    const target = rows.find(u => (u.role || (u.is_admin ? 'super_admin' : 'user')) === 'super_admin') || rows[0];
+    const target = this._pickLoginAdmin(rows);
     if (target) {
       await MF.request(
         'PATCH', 'users',
