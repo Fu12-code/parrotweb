@@ -1370,6 +1370,7 @@
   flex-direction: column;
   align-items: center;
   gap: 12px;
+  height: auto;
 }
 
 .profile-avatar {
@@ -1430,7 +1431,7 @@
   gap: 10px;
 }
 
-/* 个人简介 */
+/* 个人简介：长简介在盒子内滚动，不把资料卡撑破 */
 .profile-bio {
   width: 100%;
   margin-top: 4px;
@@ -1442,6 +1443,9 @@
   color: var(--text-main);
   white-space: pre-wrap;
   word-break: break-word;
+  overflow-wrap: anywhere;
+  max-height: 180px;
+  overflow-y: auto;
 }
 .profile-bio-empty {
   color: var(--text-light);
@@ -3298,7 +3302,7 @@
 .profile-card {
   flex: 0 1 360px;
   width: auto;
-  min-width: 130px;
+  min-width: 0;
   max-width: 360px;
   padding: 20px 16px;
 }
@@ -3309,7 +3313,7 @@
 }
 .links-panel {
   flex: 1 1 0;
-  min-width: 140px;
+  min-width: 0;
   max-width: 620px;
   min-height: 420px;
   background: var(--bg-white);
