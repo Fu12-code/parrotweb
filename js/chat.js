@@ -2955,6 +2955,7 @@ async function refreshUsersGrid() {
   const onlineCount = usersCache.filter(u => isUserOnline(u)).length;
 
   wrap.innerHTML = `
+    ${usersSubTabsHtml('list')}
     <div class="users-page-header">
       <div class="users-page-title">成员列表</div>
       <input type="text" class="users-page-search" id="usersSearchInput" placeholder="搜索用户名...">
