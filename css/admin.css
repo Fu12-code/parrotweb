@@ -321,6 +321,18 @@
 }
 .ticket-badge.pending { background: #fff3e0; color: var(--warning); }
 .ticket-badge.adopted { background: var(--primary-light); color: var(--primary-dark); }
+.ticket-badge.approved { background: #e3f9e9; color: #21834a; }
+.ticket-badge.rejected { background: #ffe8e8; color: #c94a4a; }
+
+/* ========== 留念册审核 ========== */
+.memorial-admin-img {
+  width: 64px;
+  height: 64px;
+  object-fit: cover;
+  border-radius: 8px;
+  flex-shrink: 0;
+  margin-right: 12px;
+}
 
 .ticket-content {
   font-size: 14px;

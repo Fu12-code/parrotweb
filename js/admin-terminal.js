@@ -261,7 +261,7 @@ const COMMANDS = {
         '用户管理': ['ls', 'find', 'user', 'adduser', 'setuser', 'ban', 'unban', 'mute', 'role', 'deluser'],
         '消息管理': ['say', 'send', 'msgs', 'delmsg', 'recall', 'clearmsgs'],
         '注册审批': ['reqs', 'approve', 'reject'],
-        '其他': ['stats', 'frames', 'frameprice', 'key', 'clear', 'whoami', 'help'],
+        '其他': ['stats', 'frames', 'frameprice', 'memorials', 'memorial', 'key', 'clear', 'whoami', 'help'],
       };
       Object.keys(groups).forEach(g => {
         termPrint('【' + g + '】', 'info');
@@ -635,6 +635,40 @@ const COMMANDS = {
         termPrint('✓ 已拒绝「' + r.username + '」', 'ok');
       }
       if (typeof refreshRegisterApprovals === 'function') await refreshRegisterApprovals();
+    },
+  },
+
+  memorials: {
+    usage: 'memorials',
+    desc: '列出留念册投稿（含待审核）',
+    run: async () => {
+      const list = await CloudDB.getMemorials();
+      if (!list.length) { termPrint('（暂无留念投稿）', 'dim'); return; }
+      const statusText = s => s === 'approved' ? '已通过' : s === 'rejected' ? '未通过' : '待审核';
+      termColumns(list.sort((a, b) => b.createdAt - a.createdAt).map(m => [
+        m.id, m.authorName || '某同学', statusText(m.status),
+        (m.content || (m.imageUrl ? '[图片]' : '')).slice(0, 30),
+      ]));
+    },
+  },
+
+  memorial: {
+    usage: 'memorial <ID> approve|reject|del',
+    desc: '审核或删除留念册投稿',
+    example: 'memorial mm_xxx approve',
+    run: async (args) => {
+      if (args.length < 2) throw new Error('用法：memorial <ID> approve|reject|del');
+      const [id, act] = args;
+      if (act === 'approve' || act === 'reject') {
+        await CloudDB.reviewMemorial(id, act === 'approve' ? 'approved' : 'rejected', currentUser);
+        termPrint('✓ 已' + (act === 'approve' ? '通过' : '驳回') + '「' + id + '」', 'ok');
+      } else if (act === 'del' || act === 'delete') {
+        await CloudDB.deleteMemorial(id);
+        termPrint('✓ 已删除「' + id + '」', 'ok');
+      } else {
+        throw new Error('未知操作：' + act + '（可用 approve / reject / del）');
+      }
+      if (typeof refreshMemorialApprovals === 'function') await refreshMemorialApprovals();
     },
   },
 

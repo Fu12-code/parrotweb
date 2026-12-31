@@ -70,6 +70,7 @@ async function boot() {
   initKeyModal();
   initClearMessagesModal();
   initRegisterApprovals(); // 注册审批（原工单位置）
+  initMemorialApprovals(); // 留念册审核
   initCustomFrames(); // 自定义框管理
   refreshFramePriceList = initFramePrices();  // 每个头像框单独定价
   initAdminTerminal(); // 管理终端（替代原用户表格）
@@ -383,13 +384,17 @@ function initRegisterApprovals() {
   refreshRegisterApprovals();
 }
 
+let regPendingCount = 0;
+let memorialPendingCount = 0;
+
 /** 拉取注册申请并渲染到管理页 */
 async function refreshRegisterApprovals() {
   const listEl = document.getElementById('ticketAdminList');
   if (!listEl) return;
   try {
     const requests = await CloudDB.getRegisterRequests();
-    updateApproveBadge(requests.length);
+    regPendingCount = requests.length;
+    updateApproveBadge(regPendingCount + memorialPendingCount);
     if (requests.length === 0) {
       listEl.innerHTML = '<div class="ticket-empty">暂无注册申请</div>';
       return;
@@ -452,6 +457,80 @@ async function rejectRegister(requestId) {
     showToast('已拒绝');
   } catch (err) {
     showToast('拒绝失败：' + err.message);
+  }
+}
+
+// ========== 留念册审核 ==========
+
+function initMemorialApprovals() {
+  refreshMemorialApprovals();
+}
+
+async function refreshMemorialApprovals() {
+  const listEl = document.getElementById('memorialAdminList');
+  if (!listEl) return;
+  try {
+    const items = await CloudDB.getMemorials();
+    // 待审核排最前，其次按时间倒序
+    items.sort((a, b) => {
+      if (a.status === 'pending' && b.status !== 'pending') return -1;
+      if (b.status === 'pending' && a.status !== 'pending') return 1;
+      return b.createdAt - a.createdAt;
+    });
+    memorialPendingCount = items.filter(m => m.status === 'pending').length;
+    updateApproveBadge(regPendingCount + memorialPendingCount);
+
+    if (items.length === 0) {
+      listEl.innerHTML = '<div class="ticket-empty">暂无留念投稿</div>';
+      return;
+    }
+    listEl.innerHTML = items.map(m => {
+      const statusText = m.status === 'approved' ? '已通过' : m.status === 'rejected' ? '未通过' : '待审核';
+      const actions = m.status === 'pending'
+        ? `<button class="btn btn-primary btn-sm" onclick="reviewMemorial('${escapeHtml(m.id)}','approved')">通过</button>
+           <button class="btn btn-text btn-del-text" onclick="reviewMemorial('${escapeHtml(m.id)}','rejected')">驳回</button>`
+        : `<button class="btn btn-primary btn-sm" onclick="reviewMemorial('${escapeHtml(m.id)}','approved')">${m.status === 'approved' ? '撤回通过' : '改为通过'}</button>`;
+      return `
+        <div class="ticket-admin-item">
+          ${m.imageUrl ? `<img class="memorial-admin-img" src="${escapeHtml(m.imageUrl)}" alt="留念图片">` : ''}
+          <div class="ticket-admin-main">
+            <div class="ticket-admin-meta">
+              <span class="ticket-author">${escapeHtml(m.authorName || '某同学')}</span>
+              <span class="ticket-time">${formatTime(m.createdAt)}</span>
+              <span class="ticket-badge ${escapeHtml(m.status)}">${statusText}</span>
+            </div>
+            <div class="ticket-content">${m.content ? escapeHtml(m.content).replace(/\n/g, '<br>') : (m.imageUrl ? '[仅图片]' : '')}</div>
+          </div>
+          <div class="ticket-admin-actions">
+            ${actions}
+            <button class="btn btn-text btn-del-text" onclick="deleteMemorial('${escapeHtml(m.id)}')">删除</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+  } catch (err) {
+    listEl.innerHTML = '<div class="ticket-empty">留念册加载失败：' + escapeHtml(err.message) + '</div>';
+  }
+}
+
+async function reviewMemorial(id, status) {
+  try {
+    await CloudDB.reviewMemorial(id, status, currentUser);
+    showToast(status === 'approved' ? '已通过，大家都能看到了' : '已驳回');
+    await refreshMemorialApprovals();
+  } catch (err) {
+    showToast('操作失败：' + err.message);
+  }
+}
+
+async function deleteMemorial(id) {
+  if (!confirm('确定删除这条留念？删除后无法恢复。')) return;
+  try {
+    await CloudDB.deleteMemorial(id);
+    showToast('已删除');
+    await refreshMemorialApprovals();
+  } catch (err) {
+    showToast('删除失败：' + err.message);
   }
 }
 

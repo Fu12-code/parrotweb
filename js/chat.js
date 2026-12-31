@@ -108,6 +108,10 @@ let lastTicketsSig = '';       // 工单列表签名
 let ticketsCache = [];         // 工单列表缓存（撤回时取回原内容用）
 let ticketImageUrl = '';       // 工单待提交的配图 URL（空表示没附图）
 let lastChatListSig = '';      // 会话列表签名（总群+群聊+私聊）
+let usersSubTab = 'list';      // 用户 Tab 子标签：'list' 成员列表 / 'memorial' 留念册
+let memorialsCache = [];       // 留念册缓存
+let lastMemorialsSig = '';     // 留念册渲染签名
+let memorialImageUrl = '';     // 留念册待提交配图 URL
 
 /** 根据最新 usersCache 重建性能缓存 */
 function rebuildUserCaches() {
@@ -267,6 +271,7 @@ async function switchTab(tab) {
   } else if (tab === 'users') {
     main.innerHTML = '<div class="users-page" id="usersPage"></div>';
     lastUsersGridSig = ''; // Tab 切换后强制重建
+    lastMemorialsSig = '';
     await refreshUsersGrid();
   } else if (tab === 'tickets') {
     main.innerHTML = `
@@ -599,16 +604,28 @@ async function refreshMentions() {
   mentionChats = next;
   updateTabMentionDots();
 
-  // 炫酷登录特效：检测到「自己没见过」的新登录事件才播放。
+  // 登录特效（炫酷登录 / 烟花登录）：检测到「自己没见过」的新事件才播放。
   // 已看过的事件时间戳持久化在 localStorage，跨刷新/重新登录都生效，
   // 这样特效用户登录后，其他用户不会因为读旧事件而误播。
+  // 两种事件取时间戳更新的一个播，避免同一时刻特效叠放。
   try {
-    const evt = await CloudDB.getCoolLoginEvent();
-    if (evt && evt.username !== currentUser.username) {
-      const seenTs = parseInt(localStorage.getItem('cool_login_seen_ts') || '0', 10);
+    const [coolEvt, fwEvt] = await Promise.all([
+      CloudDB.getCoolLoginEvent(),
+      CloudDB.getFireworkLoginEvent(),
+    ]);
+    const events = [];
+    if (coolEvt) events.push({ kind: 'cool', username: coolEvt.username, ts: coolEvt.ts });
+    if (fwEvt) events.push({ kind: 'firework', username: fwEvt.username, ts: fwEvt.ts });
+    if (events.length) {
+      events.sort((a, b) => b.ts - a.ts);
+      const evt = events[0];
+      const seenTs = parseInt(localStorage.getItem('login_fx_seen_ts')
+        || localStorage.getItem('cool_login_seen_ts') || '0', 10);
       if (evt.ts > seenTs) {
-        localStorage.setItem('cool_login_seen_ts', String(evt.ts));
-        playCoolLoginEffect(evt.username);
+        localStorage.setItem('login_fx_seen_ts', String(evt.ts));
+        localStorage.setItem('cool_login_seen_ts', String(evt.ts)); // 兼容旧键名
+        if (evt.kind === 'firework') playFireworkLoginEffect(evt.username);
+        else playCoolLoginEffect(evt.username);
       }
     }
   } catch (err) { /* 静默 */ }
@@ -620,9 +637,11 @@ async function refreshMentions() {
  * @param {string} username - 登录者用户名
  */
 function playCoolLoginEffect(username) {
-  // 若已有特效在播，先清掉旧的
-  const old = document.getElementById('coolLoginFx');
-  if (old) old.remove();
+  // 若已有其他特效在播，先清掉旧的
+  ['coolLoginFx', 'fireworkLoginFx'].forEach(id => {
+    const node = document.getElementById(id);
+    if (node) node.remove();
+  });
 
   const fx = document.createElement('div');
   fx.id = 'coolLoginFx';
@@ -639,6 +658,120 @@ function playCoolLoginEffect(username) {
   setTimeout(() => {
     if (fx.parentNode) fx.parentNode.removeChild(fx);
   }, 3200);
+}
+
+/**
+ * 烟花登录特效：全屏 Canvas 绽放多轮彩色烟花 + 显示「xxx 烟花登录」。
+ * 纯 Canvas 粒子实现，不依赖外部图片/字体；播放完自动停帧并清理 DOM。
+ * @param {string} username - 登录者用户名
+ */
+function playFireworkLoginEffect(username) {
+  // 与炫酷登录互斥，同一时刻只播一个
+  ['coolLoginFx', 'fireworkLoginFx'].forEach(id => {
+    const node = document.getElementById(id);
+    if (node) node.remove();
+  });
+
+  const fx = document.createElement('div');
+  fx.id = 'fireworkLoginFx';
+  fx.className = 'firework-login-fx';
+  fx.innerHTML = `
+    <canvas class="firework-canvas"></canvas>
+    <div class="firework-login-banner">
+      <div class="firework-login-title">🎆 ${escapeHtml(username)} 烟花登录 🎆</div>
+      <div class="firework-login-sub">烟花登录特效</div>
+    </div>
+  `;
+  document.body.appendChild(fx);
+
+  const canvas = fx.querySelector('canvas');
+  const ctx = canvas.getContext('2d');
+  const DURATION = 4200; // 总时长 4.2 秒，CSS 在末尾做淡出
+  const start = performance.now();
+  let rafId = 0;
+  let lastLaunch = 0;
+  const particles = [];
+  const colors = ['#ff5e7e', '#ffd166', '#4cc9f0', '#a78bfa', '#7bed9f', '#ffffff'];
+
+  function resize() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+  }
+  resize();
+  window.addEventListener('resize', resize);
+
+  /** 在 (x, y) 炸开一朵烟花：每个粒子带随机角度与初速度 */
+  function burst(x, y) {
+    const color = colors[Math.floor(Math.random() * colors.length)];
+    const count = 55 + Math.floor(Math.random() * 35);
+    for (let i = 0; i < count; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      const speed = 1.5 + Math.random() * 4.5;
+      particles.push({
+        x, y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        life: 1,
+        decay: 0.010 + Math.random() * 0.012,
+        size: 1.5 + Math.random() * 2,
+        color,
+      });
+    }
+  }
+
+  // 开场先来一发，之后每 320~520ms 补一发
+  burst(canvas.width * 0.5, canvas.height * 0.3);
+
+  let nextLaunch = 380;
+  function frame(now) {
+    const elapsed = now - start;
+    // 每帧完全清空画布：不铺深色底，聊天界面始终能从烟花间隙透出来
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    // 给粒子加一点点暗晕，浅色主题下彩色烟花也能看清
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
+    ctx.shadowBlur = 3;
+
+    if (elapsed - lastLaunch >= nextLaunch && elapsed < DURATION - 700) {
+      lastLaunch = elapsed;
+      nextLaunch = 320 + Math.random() * 200;
+      burst(canvas.width * (0.15 + Math.random() * 0.7), canvas.height * (0.12 + Math.random() * 0.45));
+    }
+
+    // 更新粒子：重力 + 阻力 + 寿命衰减；拖尾由「上一帧 → 当前帧」线段画出
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      const prevX = p.x, prevY = p.y;
+      p.x += p.vx;
+      p.y += p.vy;
+      p.vy += 0.055; // 重力
+      p.vx *= 0.982; // 空气阻力
+      p.vy *= 0.982;
+      p.life -= p.decay;
+      if (p.life <= 0) { particles.splice(i, 1); continue; }
+      ctx.globalAlpha = Math.max(0, p.life);
+      ctx.strokeStyle = p.color;
+      ctx.lineWidth = p.size;
+      ctx.beginPath();
+      ctx.moveTo(prevX, prevY);
+      ctx.lineTo(p.x, p.y);
+      ctx.stroke();
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size * 0.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    if (elapsed < DURATION) rafId = requestAnimationFrame(frame);
+  }
+  rafId = requestAnimationFrame(frame);
+
+  // 到时清理 canvas、监听器和整个特效层
+  setTimeout(() => {
+    cancelAnimationFrame(rafId);
+    window.removeEventListener('resize', resize);
+    if (fx.parentNode) fx.parentNode.removeChild(fx);
+  }, DURATION);
 }
 
 /** 把 @红点同步到对应 Tab 按钮上（仅总群 Tab 用得到，但接口统一了） */
@@ -1792,7 +1925,11 @@ function renderMessages(messages) {
     }
     area.appendChild(frag);
   } else {
+    // 全量重建会销毁所有 <video>/<audio>，导致正在看的视频强制回到开头。
+    // 重建前按消息 id 记下播放进度与播放状态，重建后恢复。
+    const mediaStates = captureMediaStates(area);
     area.innerHTML = messages.map(msg => renderMessageHtml(msg)).join('');
+    restoreMediaStates(area, mediaStates);
   }
 
   // 异步加载 HTML / Markdown 文件预览内容（传入是否贴底，供预览撑开后补滚）
@@ -1800,6 +1937,48 @@ function renderMessages(messages) {
 
   // 平滑滚动；配合尾部增量追加，只插新消息不整表重绘
   if (shouldScroll) area.scrollTo({ top: area.scrollHeight, behavior: 'smooth' });
+}
+
+/**
+ * 记录消息区里视频/音频的播放进度与状态，用于全量重绘后恢复。
+ * 只记「播过或正在播」的媒体，避免给所有消息都做无谓的 seek。
+ * @param {HTMLElement} area - #messageArea
+ * @returns {Map<string, {time:number, playing:boolean, volume:number, muted:boolean}>}
+ */
+function captureMediaStates(area) {
+  const states = new Map();
+  area.querySelectorAll('video[data-msg-id], audio[data-msg-id]').forEach(el => {
+    if (el.currentTime > 0.1 || !el.paused) {
+      states.set(el.dataset.msgId, {
+        time: el.currentTime,
+        playing: !el.paused,
+        volume: el.volume,
+        muted: el.muted,
+      });
+    }
+  });
+  return states;
+}
+
+/**
+ * 按消息 id 恢复视频/音频播放位置；currentTime 需等元数据就绪后才生效。
+ * 若原本在播放则续播（浏览器自动播放策略拦截时静默忽略）。
+ */
+function restoreMediaStates(area, states) {
+  if (!states || !states.size) return;
+  area.querySelectorAll('video[data-msg-id], audio[data-msg-id]').forEach(el => {
+    const st = states.get(el.dataset.msgId);
+    if (!st) return;
+    el.volume = st.volume;
+    el.muted = st.muted;
+    const seek = () => {
+      try { if (Math.abs(el.currentTime - st.time) > 0.2) el.currentTime = st.time; }
+      catch (e) { /* 媒体尚未可 seek，忽略 */ }
+      if (st.playing) el.play().catch(() => {});
+    };
+    if (el.readyState >= 1) seek();
+    else el.addEventListener('loadedmetadata', seek, { once: true });
+  });
 }
 
 /**
@@ -2159,11 +2338,11 @@ function renderMessageHtml(msg) {
     // 图片点击在客户端内放大预览（不再新开浏览器标签，避免 Edge/360 报毒）
     contentHtml = '<img class="chat-image" src="' + escapeHtml(msg.content) + '" alt="图片" loading="lazy" onload="onChatImageLoad(this)" data-img-src="' + escapeHtml(msg.content) + '">';
   } else if (msg.type === 'video') {
-    contentHtml = '<video class="chat-video" src="' + escapeHtml(msg.content) + '" controls preload="metadata" playsinline></video>';
+    contentHtml = '<video class="chat-video" data-msg-id="' + escapeHtml(msg.id) + '" src="' + escapeHtml(msg.content) + '" controls preload="metadata" playsinline></video>';
   } else if (msg.type === 'audio') {
     // 语音/音频消息：外链或上传的音频 URL，浏览器原生播放器
     contentHtml = '<div class="chat-audio-wrap"><span class="audio-tag">🎵 语音</span>'
-      + '<audio class="chat-audio" src="' + escapeHtml(msg.content) + '" controls preload="metadata"></audio></div>';
+      + '<audio class="chat-audio" data-msg-id="' + escapeHtml(msg.id) + '" src="' + escapeHtml(msg.content) + '" controls preload="metadata"></audio></div>';
   } else if (msg.type === 'bilibili') {
     // B站视频：官方 iframe 播放器（16:9 自适应，可全屏）
     contentHtml = '<iframe class="chat-bilibili" src="' + escapeHtml(ensureNoDanmaku(msg.content)) + '" scrolling="no" frameborder="0" framespacing="0" allowfullscreen="true" referrerpolicy="no-referrer"></iframe>';
@@ -2756,6 +2935,10 @@ async function refreshUsersGrid() {
   if (activeTab !== 'users') return;
   const wrap = document.getElementById('usersPage');
   if (!wrap) return;
+  if (usersSubTab === 'memorial') {
+    await refreshMemorialPage();
+    return;
+  }
 
   // 按金币降序，自己始终在最前
   const sorted = [...usersCache].sort((a, b) => {
@@ -2833,6 +3016,175 @@ async function refreshUsersGrid() {
     lastUsersGridSig = '';
     refreshUsersGrid();
   });
+  bindUsersSubTabs(wrap);
+}
+
+// ========== 留念册（用户 Tab 子标签，谁都能发，管理员审核后全员可见） ==========
+
+function usersSubTabsHtml(active) {
+  return `
+    <div class="users-subtabs" id="usersSubTabs">
+      <button type="button" class="users-subtab ${active === 'list' ? 'active' : ''}" data-subtab="list">成员列表</button>
+      <button type="button" class="users-subtab ${active === 'memorial' ? 'active' : ''}" data-subtab="memorial">📖 留念册</button>
+    </div>
+  `;
+}
+
+function bindUsersSubTabs(wrap) {
+  const bar = wrap.querySelector('.users-subtabs');
+  if (!bar) return;
+  bar.addEventListener('click', e => {
+    const btn = e.target.closest('[data-subtab]');
+    if (!btn) return;
+    usersSubTab = btn.dataset.subtab;
+    lastUsersGridSig = '';
+    lastMemorialsSig = '';
+    refreshUsersGrid();
+  });
+}
+
+function clearMemorialImage() {
+  memorialImageUrl = '';
+  const box = document.getElementById('memorialImagePreview');
+  if (box) { box.hidden = true; box.innerHTML = ''; }
+}
+
+function bindMemorialCompose() {
+  const input = document.getElementById('memorialInput');
+  const count = document.getElementById('memorialCount');
+  const imgBtn = document.getElementById('memorialImgBtn');
+  const imgInput = document.getElementById('memorialImgInput');
+  const submitBtn = document.getElementById('memorialSubmitBtn');
+  if (!input || !submitBtn) return;
+
+  memorialImageUrl = '';
+  input.addEventListener('input', () => {
+    if (count) count.textContent = input.value.length + ' / 200';
+  });
+
+  if (imgBtn && imgInput) {
+    imgBtn.addEventListener('click', () => imgInput.click());
+    imgInput.addEventListener('change', async () => {
+      const file = imgInput.files && imgInput.files[0];
+      imgInput.value = ''; // 允许重复选同一张
+      if (!file) return;
+      if (file.size > 1024 * 1024) { showToast('图片不能超过 1MB'); return; }
+      if (!/^image\//.test(file.type)) { showToast('只能选择图片文件'); return; }
+      imgBtn.disabled = true;
+      try {
+        const url = await CloudDB.uploadChatImage(file);
+        memorialImageUrl = url;
+        const box = document.getElementById('memorialImagePreview');
+        if (box) {
+          box.hidden = false;
+          box.innerHTML = `<img src="${escapeHtml(url)}" alt="待提交图片"><button type="button" id="memorialImgRemove" title="移除图片">×</button>`;
+          document.getElementById('memorialImgRemove').addEventListener('click', clearMemorialImage);
+        }
+        showToast('图片已添加，点「提交审核」发布');
+      } catch (err) {
+        showToast('图片上传失败：' + err.message);
+      } finally {
+        imgBtn.disabled = false;
+      }
+    });
+  }
+
+  submitBtn.addEventListener('click', async () => {
+    const text = input.value.trim();
+    if (!text && !memorialImageUrl) { showToast('请写下留言或附带一张图片'); return; }
+    if (text.length > 200) { showToast('留言最多 200 字'); return; }
+    submitBtn.disabled = true;
+    try {
+      await CloudDB.addMemorial(currentUser, text, memorialImageUrl);
+      input.value = '';
+      if (count) count.textContent = '0 / 200';
+      clearMemorialImage();
+      lastMemorialsSig = '';
+      await refreshMemorialPage();
+      showToast('已提交，等管理员审核');
+    } catch (err) {
+      showToast('提交失败：' + err.message);
+    } finally {
+      submitBtn.disabled = false;
+    }
+  });
+}
+
+async function refreshMemorialPage() {
+  if (activeTab !== 'users' || usersSubTab !== 'memorial') return;
+  const wrap = document.getElementById('usersPage');
+  if (!wrap) return;
+
+  let all = [];
+  try { all = await CloudDB.getMemorials(); } catch (err) { /* 静默，轮询兜底 */ }
+  memorialsCache = all;
+  const approved = all.filter(m => m.status === 'approved')
+    .sort((a, b) => b.createdAt - a.createdAt);
+  const mine = all.filter(m => m.authorId === currentUser.id)
+    .sort((a, b) => b.createdAt - a.createdAt);
+
+  // 签名只含数据，不含输入框：轮询时不会重建 DOM、不会打断正在输入的内容
+  const sig = JSON.stringify([approved, mine]);
+  if (sig === lastMemorialsSig) return;
+  lastMemorialsSig = sig;
+
+  wrap.innerHTML = `
+    ${usersSubTabsHtml('memorial')}
+    <div class="memorial-wrap">
+      <div class="memorial-compose">
+        <div class="memorial-compose-head">
+          <div class="memorial-title">📖 留念册</div>
+          <div class="memorial-sub">写下想留下来的一刻，管理员审核通过后大家都能看到</div>
+        </div>
+        <textarea id="memorialInput" class="memorial-input" data-ime-target
+                  placeholder="写一句留言，或附上一张照片…（最多 200 字）" maxlength="200"></textarea>
+        <div class="memorial-image-preview" id="memorialImagePreview" hidden></div>
+        <div class="memorial-compose-bar">
+          <span class="memorial-count" id="memorialCount">0 / 200</span>
+          <div class="memorial-compose-actions">
+            <button type="button" class="btn btn-outline btn-sm" id="memorialImgBtn">🖼️ 附带图片（≤1MB）</button>
+            <input type="file" id="memorialImgInput" accept="image/*" style="display:none;">
+            <button type="button" class="btn btn-primary btn-sm" id="memorialSubmitBtn">提交审核</button>
+          </div>
+        </div>
+      </div>
+      ${mine.length ? `
+        <div class="memorial-section">
+          <div class="memorial-section-title">我的投稿</div>
+          <div class="memorial-mine-list">
+            ${mine.map(m => `
+              <div class="memorial-mine-item">
+                <span class="memorial-badge ${escapeHtml(m.status)}">${m.status === 'approved' ? '已通过' : m.status === 'rejected' ? '未通过' : '待审核'}</span>
+                <span class="memorial-mine-text">${escapeHtml(m.content || (m.imageUrl ? '[图片]' : ''))}</span>
+                <span class="memorial-mine-date">${formatTime(m.createdAt)}</span>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      ` : ''}
+      <div class="memorial-section">
+        <div class="memorial-section-title">大家的留念（${approved.length}）</div>
+        ${approved.length ? `
+          <div class="memorial-grid">
+            ${approved.map(m => `
+              <div class="memorial-card">
+                ${m.imageUrl ? `<img class="memorial-card-img" src="${escapeHtml(m.imageUrl)}" alt="留念图片" loading="lazy">` : ''}
+                <div class="memorial-card-body">
+                  ${m.content ? `<div class="memorial-card-text">${escapeHtml(m.content).replace(/\n/g, '<br>')}</div>` : ''}
+                  <div class="memorial-card-meta">
+                    <span class="memorial-card-author" data-tip-user="${escapeHtml(m.authorId)}">${escapeHtml(m.authorName || '某同学')}</span>
+                    <span>${formatTime(m.createdAt)}</span>
+                  </div>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        ` : '<div class="chat-empty"><p>还没有留念，来写下第一条吧</p></div>'}
+      </div>
+    </div>
+  `;
+  bindUsersSubTabs(wrap);
+  bindMemorialCompose();
 }
 
 // ========== 工单 Tab ==========
@@ -3996,6 +4348,22 @@ async function renderShopPage() {
     </div>
   `;
 
+  // 烟花登录商品
+  const fireworkOwned = !!currentUser.fireworkLogin;
+  html += `
+    <div class="shop-card ${fireworkOwned ? 'owned' : ''}">
+      <div class="shop-card-preview">
+        <div class="shop-avatar-demo firework-login-demo">🎆</div>
+      </div>
+      <div class="shop-card-name">烟花登录</div>
+      <div class="shop-card-price">${fireworkOwned ? '已拥有' : (FIREWORK_LOGIN_PRICE + ' 金币')}</div>
+      <div class="shop-card-desc">登录时全体在线用户屏幕绽放烟花</div>
+      <button class="shop-buy-btn ${fireworkOwned ? 'owned' : ''}" data-item="firework-login" ${fireworkOwned ? 'disabled' : ''}>
+        ${fireworkOwned ? '已拥有' : '购买'}
+      </button>
+    </div>
+  `;
+
   // 消息框商品（管理员上架）
   customFramesList.filter(f => f.type === 'bubble').forEach(item => {
     const owned = ownedBubbles.includes(item.id);
@@ -4034,15 +4402,18 @@ async function renderShopPage() {
 
     const label = item === 'admin-day' ? '一日管理员'
       : (item === 'rename-card' ? '改名卡'
-        : (item === 'cool-login' ? '炫酷登录' : nameOf(item)));
+        : (item === 'cool-login' ? '炫酷登录'
+          : (item === 'firework-login' ? '烟花登录' : nameOf(item))));
     const price = item === 'admin-day' ? ADMIN_DAY_PRICE
       : (item === 'rename-card' ? RENAME_CARD_PRICE
         : (item === 'cool-login' ? COOL_LOGIN_PRICE
-          : (kind === 'bubble' ? BUBBLE_PRICE
-            : (FRAME_ITEMS.some(f => f.id === item && f.limited) ? -1 : framePriceOf(item)))));
+          : (item === 'firework-login' ? FIREWORK_LOGIN_PRICE
+            : (kind === 'bubble' ? BUBBLE_PRICE
+              : (FRAME_ITEMS.some(f => f.id === item && f.limited) ? -1 : framePriceOf(item))))));
     // 已拥有的不扣金币，无需确认；未拥有的（购买）才确认
     const isOwnedNoCost =
       (item === 'cool-login' && currentUser.coolLogin) ||
+      (item === 'firework-login' && currentUser.fireworkLogin) ||
       (kind === 'bubble'
         ? (currentUser.ownedBubbles || []).includes(item)
         : ((currentUser.ownedFrames || []).includes(item) && item !== 'admin-day' && item !== 'rename-card'));
@@ -4078,6 +4449,9 @@ async function renderShopPage() {
       } else if (item === 'cool-login') {
         currentUser.coolLogin = true;
         setCurrentUser(currentUser);
+      } else if (item === 'firework-login') {
+        currentUser.fireworkLogin = true;
+        setCurrentUser(currentUser);
       } else if (item !== 'admin-day') {
         currentUser.avatarFrame = res.frame;
         // 更新已拥有列表（购买新框时后端返回新列表）
@@ -4097,7 +4471,9 @@ async function renderShopPage() {
       showToast(kind === 'bubble'
         ? (res.alreadyOwned ? '已使用该消息框' : '购买成功！')
         : (item === 'rename-card' ? '改名卡 +1，现在有 ' + (res.renameCards || 0) + ' 张'
-          : (item === 'cool-login' ? '已开通炫酷登录！下次登录会放特效' : (res.alreadyOwned ? '已佩戴' : '购买成功！'))));
+          : (item === 'cool-login' ? '已开通炫酷登录！下次登录会放特效'
+            : (item === 'firework-login' ? '已开通烟花登录！下次登录会绽放烟花'
+              : (res.alreadyOwned ? '已佩戴' : '购买成功！')))));
       renderShopPage(); // 重新渲染商店（更新「佩戴中/已拥有」状态）
     } catch (err) {
       showToast('购买失败：' + err.message);

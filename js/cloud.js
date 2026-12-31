@@ -79,6 +79,7 @@ const BUBBLE_PRICE = 20;        // 一个消息框（聊天气泡皮肤）的价
 const ADMIN_DAY_PRICE = 50;     // 一日管理员的价格（金币）
 const RENAME_CARD_PRICE = 7;    // 一张改名卡的价格（金币）
 const COOL_LOGIN_PRICE = 30;    // 炫酷登录特效的价格（金币）
+const FIREWORK_LOGIN_PRICE = 50; // 烟花登录特效的价格（金币）
 const COOL_LOGIN_VISIBLE_MS = 10 * 1000; // 登录事件只保留 10 秒有效，超时视为过期不再播特效
 
 // ====== 小游戏 ======
@@ -477,6 +478,7 @@ const CloudDB = {
       renameCards: (typeof u.rename_cards === 'number') ? u.rename_cards : 0, // 改名卡数量；老库没这列按 0
       bio: u.bio || '', // 个人简介；老库没这列按空
       coolLogin: !!u.cool_login, // 是否已购买炫酷登录特效
+      fireworkLogin: !!u.firework_login, // 是否已购买烟花登录特效
       gameDate: u.game_date || '', // 今天玩过小游戏的日期 YYYY-MM-DD
       gamePlays: (typeof u.game_plays === 'number') ? u.game_plays : 0, // 今天已玩次数
       // 一日管理员：到期时间未过 = 拥有聊天内管理权限（删消息/删工单），但不进 admin 面板
@@ -683,37 +685,52 @@ const CloudDB = {
       return { ok: false, msg: result.msg || '登录失败' };
     }
     const user = this._mapUser(result.user);
-    // 炫酷登录：买了特效的用户登录时，广播一条「登录事件」，
-    // 让所有在线用户的屏幕播放特效。
-    if (user.coolLogin) {
-      this._broadcastCoolLogin(user.username).catch(() => {});
+    // 登录特效：买了特效的用户登录时广播一条「登录事件」，
+    // 让所有在线用户的屏幕播放特效。两种都买时烟花优先，避免同屏叠放。
+    if (user.fireworkLogin) {
+      this._broadcastLoginEvent('firework_login_event', user.username).catch(() => {});
+    } else if (user.coolLogin) {
+      this._broadcastLoginEvent('cool_login_event', user.username).catch(() => {});
     }
     return { ok: true, user };
   },
 
   /**
-   * 炫酷登录：把「谁在炫酷登录」写进 config 表 key=cool_login_event。
+   * 广播登录特效事件：把「谁在登录」写进 config 表指定 key。
    * value = 用户名 + 时间戳，其他在线用户轮询时检测到新时间戳就播放特效。
+   * @param {string} key - config 里的事件键（cool_login_event / firework_login_event）
    * @param {string} username - 登录者用户名
    */
-  async _broadcastCoolLogin(username) {
+  async _broadcastLoginEvent(key, username) {
     const val = username + '|' + Date.now();
-    const rows = await MF.request('GET', 'config', 'key=eq.cool_login_event&limit=1');
+    const rows = await MF.request('GET', 'config', 'key=eq.' + encodeURIComponent(key) + '&limit=1');
     if (rows.length > 0) {
-      await MF.request('PATCH', 'config', 'key=eq.cool_login_event', { value: val });
+      await MF.request('PATCH', 'config', 'key=eq.' + encodeURIComponent(key), { value: val });
     } else {
-      await MF.request('POST', 'config', undefined, { key: 'cool_login_event', value: val });
+      await MF.request('POST', 'config', undefined, { key, value: val });
     }
   },
 
   /**
-   * 读取最新的「炫酷登录」事件。
-   * 超过 COOL_LOGIN_VISIBLE_MS 的旧事件视为过期，返回 null——
-   * 这样离线很久才上线的人不会被历史事件轰炸。
+   * 兼容旧调用名：读取最新的「炫酷登录」事件。
    * @returns {Promise<{username: string, ts: number} | null>}
    */
   async getCoolLoginEvent() {
-    const rows = await MF.request('GET', 'config', 'key=eq.cool_login_event&limit=1');
+    return this._readLoginEvent('cool_login_event');
+  },
+
+  /** 读取最新的「烟花登录」事件 */
+  async getFireworkLoginEvent() {
+    return this._readLoginEvent('firework_login_event');
+  },
+
+  /**
+   * 读取指定登录特效事件；超过 COOL_LOGIN_VISIBLE_MS 的旧事件视为过期返回 null，
+   * 这样离线很久才上线的人不会被历史事件轰炸。
+   * @returns {Promise<{username: string, ts: number} | null>}
+   */
+  async _readLoginEvent(key) {
+    const rows = await MF.request('GET', 'config', 'key=eq.' + encodeURIComponent(key) + '&limit=1');
     if (!rows.length || !rows[0].value) return null;
     const idx = rows[0].value.lastIndexOf('|');
     if (idx < 0) return null;
@@ -1173,21 +1190,24 @@ const CloudDB = {
   async buyItem(userId, itemId) {
     // 读当前用户金币 + 已拥有头像框列表 + 当前佩戴框
     const rows = await MF.request('GET', 'users',
-      'id=eq.' + encodeURIComponent(userId) + '&select=coins,avatar_frame,owned_frames,admin_expire_at,rename_cards,cool_login&limit=1');
+      'id=eq.' + encodeURIComponent(userId) + '&select=coins,avatar_frame,owned_frames,admin_expire_at,rename_cards,cool_login,firework_login&limit=1');
     const u = rows[0];
     if (!u) return { ok: false, msg: '用户不存在' };
     const cur = (typeof u.coins === 'number') ? u.coins : 0;
 
-    // 炫酷登录购买：一次性买断，买过就永久生效
-    if (itemId === 'cool-login') {
-      if (u.cool_login) return { ok: true, coins: cur, coolLogin: true, alreadyOwned: true };
-      if (cur < COOL_LOGIN_PRICE) return { ok: false, msg: '金币不足，需要 ' + COOL_LOGIN_PRICE + ' 金币' };
-      const newCoins = cur - COOL_LOGIN_PRICE;
+    // 炫酷登录 / 烟花登录购买：一次性买断，买过就永久生效
+    if (itemId === 'cool-login' || itemId === 'firework-login') {
+      const isFirework = itemId === 'firework-login';
+      const price = isFirework ? FIREWORK_LOGIN_PRICE : COOL_LOGIN_PRICE;
+      const col = isFirework ? 'firework_login' : 'cool_login';
+      if (u[col]) return { ok: true, coins: cur, alreadyOwned: true };
+      if (cur < price) return { ok: false, msg: '金币不足，需要 ' + price + ' 金币' };
+      const newCoins = cur - price;
       await MF.request('PATCH', 'users',
         'id=eq.' + encodeURIComponent(userId),
-        { coins: newCoins, cool_login: true }
+        { coins: newCoins, [col]: true }
       );
-      return { ok: true, coins: newCoins, coolLogin: true };
+      return { ok: true, coins: newCoins, [isFirework ? 'fireworkLogin' : 'coolLogin']: true };
     }
 
     // 改名卡购买：7 金币买 1 张，可叠加
@@ -2671,5 +2691,74 @@ const CloudDB = {
     await MF.request('DELETE', 'groups',
       'id=eq.' + encodeURIComponent(groupId));
     return { ok: true };
+  },
+
+  // ---------- 留念册（存 config 表，key = memorial-<id>，无需后端加表） ----------
+  _memorialKey(id) {
+    return 'memorial-' + String(id || '').trim();
+  },
+
+  /** 把 config 行里的 JSON 解析成统一的留念对象，过滤坏数据 */
+  _mapMemorial(row) {
+    try {
+      const m = JSON.parse(row.value);
+      if (!m || !m.id) return null;
+      return {
+        id: String(m.id),
+        content: String(m.content || '').slice(0, 200),
+        imageUrl: String(m.imageUrl || ''),
+        authorId: String(m.authorId || ''),
+        authorName: String(m.authorName || ''),
+        status: (m.status === 'approved' || m.status === 'rejected') ? m.status : 'pending',
+        createdAt: Number(m.createdAt) || 0,
+        reviewedBy: String(m.reviewedBy || ''),
+        reviewedAt: Number(m.reviewedAt) || 0,
+      };
+    } catch (e) { return null; }
+  },
+
+  /** 读取全部留念（审核状态由前端区分：仅 approved 全员可见） */
+  async getMemorials() {
+    const rows = await MF.request('GET', 'config',
+      'key=like.' + encodeURIComponent('memorial-%') + '&order=created_at.desc&limit=200');
+    return rows.map(r => this._mapMemorial(r)).filter(Boolean);
+  },
+
+  /** 提交一条留念，初始状态 pending，需管理员审核 */
+  async addMemorial(author, content, imageUrl) {
+    const text = String(content || '').trim().slice(0, 200);
+    const img = String(imageUrl || '').trim();
+    if (!text && !img) throw new Error('请写下留言或附带一张图片');
+    const id = 'mm_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
+    const item = {
+      id, content: text, imageUrl: img,
+      authorId: author.id, authorName: author.username,
+      status: 'pending', createdAt: Date.now(),
+      reviewedBy: '', reviewedAt: 0,
+    };
+    await MF.request('POST', 'config', undefined, {
+      key: this._memorialKey(id), value: JSON.stringify(item),
+    });
+    return item;
+  },
+
+  /** 管理员审核：approved 通过 / rejected 驳回 */
+  async reviewMemorial(id, status, admin) {
+    const key = this._memorialKey(id);
+    const rows = await MF.request('GET', 'config', 'key=eq.' + encodeURIComponent(key) + '&limit=1');
+    if (!rows[0]) throw new Error('这条留念不存在');
+    const item = this._mapMemorial(rows[0]);
+    if (!item) throw new Error('留念数据损坏');
+    item.status = status === 'approved' ? 'approved' : 'rejected';
+    item.reviewedBy = admin ? admin.id : '';
+    item.reviewedAt = Date.now();
+    await MF.request('PATCH', 'config', 'key=eq.' + encodeURIComponent(key),
+      { value: JSON.stringify(item) });
+    return item;
+  },
+
+  /** 管理员删除一条留念 */
+  async deleteMemorial(id) {
+    await MF.request('DELETE', 'config', 'key=eq.' + encodeURIComponent(this._memorialKey(id)));
   },
 };
