@@ -3258,7 +3258,7 @@ function renderForumContent(content, format) {
     : escapeHtml(content || '')) + '</div>';
 }
 
-/** 把评论按顶层 + 回复分组（一层嵌套，回复挂在对应顶层评论下） */
+/** 把评论组织成树：parent_id 指向谁就挂在谁下面，支持任意层级的「回复的回复」 */
 function groupForumComments(comments) {
   const byId = new Map(comments.map(c => [c.id, c]));
   const tops = [];
@@ -3275,9 +3275,14 @@ function groupForumComments(comments) {
   return { tops, children };
 }
 
-function renderForumCommentHtml(c, isReply) {
+/** 递归渲染评论树；seen 防止异常数据形成环导致死循环 */
+function renderForumCommentTree(c, children, depth, seen) {
+  if (seen.has(c.id)) return '';
+  seen.add(c.id);
+  const indent = depth > 0 ? ` style="margin-left:${Math.min(depth, 5) * 24}px"` : '';
+  const subs = (children.get(c.id) || []).map(r => renderForumCommentTree(r, children, depth + 1, seen)).join('');
   return `
-    <div class="forum-comment ${isReply ? 'is-reply' : ''}">
+    <div class="forum-comment ${depth > 0 ? 'is-reply' : ''}"${indent}>
       <div class="forum-comment-head">
         <span class="forum-comment-author" data-tip-user="${escapeHtml(c.author_id)}">${escapeHtml(c.author_name || '某同学')}</span>
         <span class="forum-comment-time">${formatTime(c.created_at)}</span>
@@ -3285,7 +3290,34 @@ function renderForumCommentHtml(c, isReply) {
       </div>
       <div class="forum-comment-text">${escapeHtml(c.content).replace(/\n/g, '<br>')}</div>
     </div>
+    ${subs}
   `;
+}
+
+/** 只有大管理或发帖者本人可以删帖 */
+function canDeleteForumPost(post) {
+  return !!(currentUser && post && (
+    currentUser.isSuperAdmin ||
+    (currentUser.id && post.author_id && String(currentUser.id) === String(post.author_id))
+  ));
+}
+
+/** 删除帖子及其评论（二次确认，不可撤销） */
+async function deleteForumPostAction(post) {
+  if (!canDeleteForumPost(post)) { showToast('只有大管理或发帖者可以删除帖子'); return; }
+  if (!window.confirm('确定删除帖子「' + String(post.title || '').slice(0, 40) + '」及其全部评论吗？此操作不可撤销')) return;
+  try {
+    await CloudDB.deleteForumPost(post.id);
+    if (forumOpenPostId === post.id) {
+      forumOpenPostId = '';
+      forumReplyTo = null;
+    }
+    lastForumSig = '';
+    await renderForumPage();
+    showToast('帖子已删除');
+  } catch (err) {
+    showToast('删除失败：' + err.message);
+  }
 }
 
 async function renderForumPage() {
@@ -3310,6 +3342,7 @@ async function renderForumPage() {
   // 签名只含数据与视图状态，不含草稿：轮询时不会重建 DOM，切分类/回复时用 forumDraft 回填输入框
   const sig = JSON.stringify([
     forumCategory, forumOpenPostId, forumReplyTo,
+    currentUser && currentUser.id, !!(currentUser && currentUser.isSuperAdmin),
     posts,
     forumOpenPostId ? comments.filter(c => c.post_id === forumOpenPostId) : [],
   ]);
@@ -3319,10 +3352,12 @@ async function renderForumPage() {
   if (openPost) {
     const postComments = comments.filter(c => c.post_id === openPost.id);
     const { tops, children } = groupForumComments(postComments);
+    const seen = new Set();
     wrap.innerHTML = `
       <div class="forum-header">
         <button type="button" class="btn btn-outline btn-sm" id="forumBackBtn">← 返回列表</button>
         <span class="forum-total">${postComments.length} 条评论</span>
+        ${canDeleteForumPost(openPost) ? `<button type="button" class="forum-delete-btn" data-delete-post="${escapeHtml(openPost.id)}">删除帖子</button>` : ''}
       </div>
       <div class="forum-detail">
         <div class="forum-detail-meta">
@@ -3336,10 +3371,8 @@ async function renderForumPage() {
       </div>
       <div class="forum-comments" id="forumComments">
         <div class="forum-section-title">评论（${postComments.length}）</div>
-        ${tops.length ? tops.map(c => `
-          ${renderForumCommentHtml(c, false)}
-          ${(children.get(c.id) || []).map(r => renderForumCommentHtml(r, true)).join('')}
-        `).join('') : '<div class="forum-no-comment">还没有评论，来抢沙发吧</div>'}
+        ${tops.length ? tops.map(c => renderForumCommentTree(c, children, 0, seen)).join('')
+          : '<div class="forum-no-comment">还没有评论，来抢沙发吧</div>'}
       </div>
       <div class="forum-comment-compose">
         ${forumReplyTo ? `
@@ -3355,6 +3388,8 @@ async function renderForumPage() {
       </div>
     `;
     bindForumDetailEvents();
+    const delBtn = wrap.querySelector('[data-delete-post]');
+    if (delBtn) delBtn.addEventListener('click', () => deleteForumPostAction(openPost));
     return;
   }
 
@@ -3411,16 +3446,17 @@ async function renderForumPage() {
               <span class="forum-card-author" data-tip-user="${escapeHtml(p.author_id)}">${escapeHtml(p.author_name || '某同学')}</span>
               <span>${formatTime(p.created_at)}</span>
               <span>💬 ${cnt}</span>
+              ${canDeleteForumPost(p) ? `<button type="button" class="forum-delete-btn" data-delete-post="${escapeHtml(p.id)}">删除</button>` : ''}
             </div>
           </div>
         `;
       }).join('') : '<div class="chat-empty"><p>这个分类还没有帖子，来发第一帖吧</p></div>'}
     </div>
   `;
-  bindForumListEvents();
+  bindForumListEvents(posts);
 }
 
-function bindForumListEvents() {
+function bindForumListEvents(posts) {
   const cats = document.getElementById('forumCats');
   if (cats) cats.addEventListener('click', e => {
     const btn = e.target.closest('[data-cat]');
@@ -3432,6 +3468,12 @@ function bindForumListEvents() {
 
   const list = document.getElementById('forumList');
   if (list) list.addEventListener('click', e => {
+    const del = e.target.closest('[data-delete-post]');
+    if (del) {
+      const post = posts.find(p => p.id === del.dataset.deletePost);
+      if (post) deleteForumPostAction(post);
+      return;
+    }
     const card = e.target.closest('[data-post-id]');
     if (!card) return;
     forumOpenPostId = card.dataset.postId;

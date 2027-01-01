@@ -2812,4 +2812,12 @@ const CloudDB = {
     });
     return rows[0];
   },
+
+  /** 删除帖子及其全部评论（DELETE 必须带条件；先清评论避免留下孤儿） */
+  async deleteForumPost(postId) {
+    const pid = String(postId || '');
+    if (!pid) throw new Error('缺少帖子 ID');
+    await MF.request('DELETE', 'forum_comments', 'post_id=eq.' + encodeURIComponent(pid));
+    await MF.request('DELETE', 'forum_posts', 'id=eq.' + encodeURIComponent(pid));
+  },
 };

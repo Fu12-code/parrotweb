@@ -3890,10 +3890,20 @@
   padding: 10px 14px;
 }
 .forum-comment.is-reply {
-  margin-left: 28px;
   border-left: 3px solid var(--primary);
   background: var(--bg);
 }
+.forum-delete-btn {
+  margin-left: auto;
+  border: 1px solid #f3c4c4;
+  background: #fff5f5;
+  color: #d9534f;
+  border-radius: 6px;
+  padding: 3px 9px;
+  font-size: 12px;
+  cursor: pointer;
+}
+.forum-delete-btn:hover { background: #ffe6e6; }
 .forum-comment-head {
   display: flex;
   align-items: center;
