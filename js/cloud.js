@@ -2717,10 +2717,11 @@ const CloudDB = {
     } catch (e) { return null; }
   },
 
-  /** 读取全部留念（审核状态由前端区分：仅 approved 全员可见） */
+  /** 读取全部留念（审核状态由前端区分：仅 approved 全员可见）
+   *  注意：config 表只有 id/key/value，没有 created_at 列，排序由前端按 JSON 里的 createdAt 做 */
   async getMemorials() {
     const rows = await MF.request('GET', 'config',
-      'key=like.' + encodeURIComponent('memorial-%') + '&order=created_at.desc&limit=200');
+      'key=like.' + encodeURIComponent('memorial-%') + '&limit=200');
     return rows.map(r => this._mapMemorial(r)).filter(Boolean);
   },
 
