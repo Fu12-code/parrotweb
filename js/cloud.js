@@ -2762,4 +2762,54 @@ const CloudDB = {
   async deleteMemorial(id) {
     await MF.request('DELETE', 'config', 'key=eq.' + encodeURIComponent(this._memorialKey(id)));
   },
+
+  // ---------- 论坛（帖子 + 评论，评论 parent_id 表示回复某条评论） ----------
+  /** 读取全部帖子（按创建时间倒序，前端再做分类筛选） */
+  async getForumPosts() {
+    return await MF.request('GET', 'forum_posts', 'order=created_at.desc&limit=200');
+  },
+
+  /** 读取全部评论（按时间升序，按 post_id 分组后展示） */
+  async getForumComments() {
+    return await MF.request('GET', 'forum_comments', 'order=created_at.asc&limit=500');
+  },
+
+  /** 发一条帖子：format 为 'markdown' 或 'html' */
+  async addForumPost(author, category, title, content, format) {
+    const text = String(title || '').trim();
+    const body = String(content || '');
+    const fmt = format === 'html' ? 'html' : 'markdown';
+    if (!text) throw new Error('请填写帖子标题');
+    if (text.length > 80) throw new Error('标题最多 80 字');
+    if (!body.trim()) throw new Error('请填写帖子内容');
+    if (body.length > 6000) throw new Error('正文最多 6000 字');
+    const now = Date.now();
+    const rows = await MF.request('POST', 'forum_posts', undefined, {
+      category: String(category || 'general'),
+      title: text,
+      content: body,
+      format: fmt,
+      author_id: author.id,
+      author_name: author.username,
+      created_at: now,
+      updated_at: now,
+    });
+    return rows[0];
+  },
+
+  /** 发表评论或回复评论：parentId 非空表示回复 */
+  async addForumComment(author, postId, content, parentId) {
+    const body = String(content || '').trim();
+    if (!body) throw new Error('请填写评论内容');
+    if (body.length > 1000) throw new Error('评论最多 1000 字');
+    const rows = await MF.request('POST', 'forum_comments', undefined, {
+      post_id: String(postId || ''),
+      parent_id: parentId ? String(parentId) : null,
+      content: body,
+      author_id: author.id,
+      author_name: author.username,
+      created_at: Date.now(),
+    });
+    return rows[0];
+  },
 };

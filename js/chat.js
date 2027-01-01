@@ -62,6 +62,7 @@ const ICONS = {
   transfer: _svgIcon('<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>'),
   shop: _svgIcon('<path d="M3 9l1.5-5h15L21 9"/><path d="M3 9h18v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9z"/><path d="M9 21v-7h6v7"/>'),
   tasks: _svgIcon('<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>'),
+  forum: _svgIcon('<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><line x1="8" y1="7" x2="16" y2="7"/><line x1="8" y1="11" x2="14" y2="11"/>'),
   admin: _svgIcon('<polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/>'),
 
   // 设置页卡片
@@ -112,6 +113,19 @@ let usersSubTab = 'list';      // 用户 Tab 子标签：'list' 成员列表 / '
 let memorialsCache = [];       // 留念册缓存
 let lastMemorialsSig = '';     // 留念册渲染签名
 let memorialImageUrl = '';     // 留念册待提交配图 URL
+// 论坛状态：分类筛选、当前打开的帖子、评论回复目标与渲染签名
+const FORUM_CATEGORIES = [
+  { key: 'general', label: '综合讨论' },
+  { key: 'tech', label: '技术分享' },
+  { key: 'study', label: '学习交流' },
+  { key: 'fun', label: '灌水闲聊' },
+  { key: 'suggest', label: '建议反馈' },
+];
+let forumCategory = 'all';     // 'all' 或某个分类 key
+let forumOpenPostId = '';      // 空 = 帖子列表，非空 = 帖子详情
+let forumReplyTo = null;       // { id, name } 当前回复的评论
+let lastForumSig = '';         // 渲染签名：数据没变就不重建 DOM，避免打断输入
+let forumDraft = { category: 'general', format: 'markdown', title: '', content: '', comment: '' };
 
 /** 根据最新 usersCache 重建性能缓存 */
 function rebuildUserCaches() {
@@ -301,6 +315,10 @@ async function switchTab(tab) {
     initTicketsPage();
     lastTicketsSig = ''; // Tab 切换后强制重建
     await refreshTicketsList();
+  } else if (tab === 'forum') {
+    main.innerHTML = '<div class="forum-page" id="forumPage"></div>';
+    lastForumSig = ''; // Tab 切换后强制重建
+    await renderForumPage();
   } else if (tab === 'settings') {
     main.innerHTML = `
       <div class="settings-page">
@@ -805,6 +823,8 @@ function initPolling() {
         await refreshUsersGrid();
       } else if (activeTab === 'tickets') {
         await refreshTicketsList();
+      } else if (activeTab === 'forum' && tickCount % 2 === 0) {
+        await renderForumPage();
       } else if (activeTab === 'transfer') {
         await refreshTransferChannels();
       } else if (activeTab === 'tasks' && tickCount % 4 === 0) {
@@ -3186,6 +3206,312 @@ async function refreshMemorialPage() {
   `;
   bindUsersSubTabs(wrap);
   bindMemorialCompose();
+}
+
+// ========== 论坛 Tab（分类 / 发帖 HTML 或 Markdown / 评论与回复评论） ==========
+
+/** 分类 key → 显示名 */
+function forumCategoryLabel(key) {
+  const c = FORUM_CATEGORIES.find(x => x.key === key);
+  return c ? c.label : '综合讨论';
+}
+
+/** 帖子正文的纯文本摘要（去代码块、HTML 标签与常见 MD 标记） */
+function forumSummary(post) {
+  return String(post.content || '')
+    .replace(/```[\s\S]*?```/g, ' [代码] ')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/[#>*_`~\[\]()!]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 120);
+}
+
+/** 渲染帖子正文：HTML 进无脚本沙箱 iframe，Markdown 走已转义的 parseMarkdown */
+function renderForumContent(content, format) {
+  if (format === 'html') {
+    return `<iframe class="forum-html-frame" sandbox="" srcdoc="${escapeHtml(content || '')}" title="帖子正文"></iframe>`;
+  }
+  return '<div class="md-body">' + ((typeof parseMarkdown === 'function')
+    ? parseMarkdown(content || '', usernamesSet)
+    : escapeHtml(content || '')) + '</div>';
+}
+
+/** 把评论按顶层 + 回复分组（一层嵌套，回复挂在对应顶层评论下） */
+function groupForumComments(comments) {
+  const byId = new Map(comments.map(c => [c.id, c]));
+  const tops = [];
+  const children = new Map();
+  comments.forEach(c => {
+    const p = c.parent_id && byId.has(c.parent_id) ? c.parent_id : '';
+    if (p) {
+      if (!children.has(p)) children.set(p, []);
+      children.get(p).push(c);
+    } else {
+      tops.push(c);
+    }
+  });
+  return { tops, children };
+}
+
+function renderForumCommentHtml(c, isReply) {
+  return `
+    <div class="forum-comment ${isReply ? 'is-reply' : ''}">
+      <div class="forum-comment-head">
+        <span class="forum-comment-author" data-tip-user="${escapeHtml(c.author_id)}">${escapeHtml(c.author_name || '某同学')}</span>
+        <span class="forum-comment-time">${formatTime(c.created_at)}</span>
+        <button type="button" class="forum-comment-reply" data-reply-id="${escapeHtml(c.id)}" data-reply-name="${escapeHtml(c.author_name || '某同学')}">回复</button>
+      </div>
+      <div class="forum-comment-text">${escapeHtml(c.content).replace(/\n/g, '<br>')}</div>
+    </div>
+  `;
+}
+
+async function renderForumPage() {
+  if (activeTab !== 'forum') return;
+  const wrap = document.getElementById('forumPage');
+  if (!wrap) return;
+
+  let posts = [], comments = [];
+  try {
+    [posts, comments] = await Promise.all([
+      CloudDB.getForumPosts(),
+      CloudDB.getForumComments(),
+    ]);
+  } catch (err) {
+    wrap.innerHTML = '<div class="chat-empty"><p>论坛加载失败：' + escapeHtml(err.message) + '</p></div>';
+    return;
+  }
+
+  const openPost = forumOpenPostId ? posts.find(p => p.id === forumOpenPostId) : null;
+  if (!openPost) forumOpenPostId = '';
+
+  // 签名只含数据与视图状态，不含草稿：轮询时不会重建 DOM，切分类/回复时用 forumDraft 回填输入框
+  const sig = JSON.stringify([
+    forumCategory, forumOpenPostId, forumReplyTo,
+    posts,
+    forumOpenPostId ? comments.filter(c => c.post_id === forumOpenPostId) : [],
+  ]);
+  if (sig === lastForumSig) return;
+  lastForumSig = sig;
+
+  if (openPost) {
+    const postComments = comments.filter(c => c.post_id === openPost.id);
+    const { tops, children } = groupForumComments(postComments);
+    wrap.innerHTML = `
+      <div class="forum-header">
+        <button type="button" class="btn btn-outline btn-sm" id="forumBackBtn">← 返回列表</button>
+        <span class="forum-total">${postComments.length} 条评论</span>
+      </div>
+      <div class="forum-detail">
+        <div class="forum-detail-meta">
+          <span class="forum-cat-badge">${escapeHtml(forumCategoryLabel(openPost.category))}</span>
+          <span class="forum-detail-author" data-tip-user="${escapeHtml(openPost.author_id)}">${escapeHtml(openPost.author_name || '某同学')}</span>
+          <span>${formatTime(openPost.created_at)}</span>
+        </div>
+        <h2 class="forum-detail-title">${escapeHtml(openPost.title)}</h2>
+        <div class="forum-detail-format">${openPost.format === 'html' ? 'HTML' : 'Markdown'}</div>
+        ${renderForumContent(openPost.content, openPost.format)}
+      </div>
+      <div class="forum-comments" id="forumComments">
+        <div class="forum-section-title">评论（${postComments.length}）</div>
+        ${tops.length ? tops.map(c => `
+          ${renderForumCommentHtml(c, false)}
+          ${(children.get(c.id) || []).map(r => renderForumCommentHtml(r, true)).join('')}
+        `).join('') : '<div class="forum-no-comment">还没有评论，来抢沙发吧</div>'}
+      </div>
+      <div class="forum-comment-compose">
+        ${forumReplyTo ? `
+          <div class="forum-reply-hint">回复 @${escapeHtml(forumReplyTo.name)}
+            <button type="button" class="btn btn-text btn-sm" id="forumCancelReply">取消</button>
+          </div>
+        ` : ''}
+        <textarea id="forumCommentInput" class="forum-input" data-ime-target maxlength="1000" placeholder="写下你的评论（最多 1000 字）">${escapeHtml(forumDraft.comment)}</textarea>
+        <div class="forum-compose-bar">
+          <span class="forum-count" id="forumCommentCount">${forumDraft.comment.length} / 1000</span>
+          <button type="button" class="btn btn-primary btn-sm" id="forumCommentSubmitBtn">发表评论</button>
+        </div>
+      </div>
+    `;
+    bindForumDetailEvents();
+    return;
+  }
+
+  const visible = forumCategory === 'all'
+    ? posts
+    : posts.filter(p => p.category === forumCategory);
+  const commentCounts = new Map();
+  comments.forEach(c => commentCounts.set(c.post_id, (commentCounts.get(c.post_id) || 0) + 1));
+
+  wrap.innerHTML = `
+    <div class="forum-header">
+      <div class="users-page-title">论坛</div>
+      <span class="forum-total">共 ${posts.length} 帖 · ${comments.length} 条评论</span>
+    </div>
+    <div class="forum-cats" id="forumCats">
+      <button type="button" class="forum-cat ${forumCategory === 'all' ? 'active' : ''}" data-cat="all">全部</button>
+      ${FORUM_CATEGORIES.map(c => `
+        <button type="button" class="forum-cat ${forumCategory === c.key ? 'active' : ''}" data-cat="${c.key}">${c.label}</button>
+      `).join('')}
+    </div>
+    <div class="forum-compose">
+      <div class="forum-compose-head">发新帖</div>
+      <div class="forum-compose-row">
+        <select id="forumCatSelect" class="input forum-select">
+          ${FORUM_CATEGORIES.map(c => `<option value="${c.key}" ${forumDraft.category === c.key ? 'selected' : ''}>${c.label}</option>`).join('')}
+        </select>
+        <select id="forumFormatSelect" class="input forum-select">
+          <option value="markdown" ${forumDraft.format === 'markdown' ? 'selected' : ''}>Markdown 格式</option>
+          <option value="html" ${forumDraft.format === 'html' ? 'selected' : ''}>HTML 格式</option>
+        </select>
+      </div>
+      <input type="text" id="forumTitleInput" class="input forum-title-input" data-ime-target maxlength="80"
+             placeholder="帖子标题（最多 80 字）" value="${escapeHtml(forumDraft.title)}">
+      <textarea id="forumContentInput" class="forum-input" data-ime-target maxlength="6000"
+                placeholder="写点什么吧… 支持 Markdown（加粗、标题、代码块）或切换 HTML 格式">${escapeHtml(forumDraft.content)}</textarea>
+      <div class="forum-compose-bar">
+        <span class="forum-count" id="forumCount">${forumDraft.content.length} / 6000</span>
+        <button type="button" class="btn btn-primary btn-sm" id="forumSubmitBtn">发布帖子</button>
+      </div>
+    </div>
+    <div class="forum-list" id="forumList">
+      ${visible.length ? visible.map(p => {
+        const sum = forumSummary(p);
+        const cnt = commentCounts.get(p.id) || 0;
+        return `
+          <div class="forum-card" data-post-id="${escapeHtml(p.id)}">
+            <div class="forum-card-top">
+              <span class="forum-cat-badge">${escapeHtml(forumCategoryLabel(p.category))}</span>
+              <span class="forum-card-format">${p.format === 'html' ? 'HTML' : 'MD'}</span>
+            </div>
+            <div class="forum-card-title">${escapeHtml(p.title)}</div>
+            ${sum ? `<div class="forum-card-summary">${escapeHtml(sum)}</div>` : ''}
+            <div class="forum-card-meta">
+              <span class="forum-card-author" data-tip-user="${escapeHtml(p.author_id)}">${escapeHtml(p.author_name || '某同学')}</span>
+              <span>${formatTime(p.created_at)}</span>
+              <span>💬 ${cnt}</span>
+            </div>
+          </div>
+        `;
+      }).join('') : '<div class="chat-empty"><p>这个分类还没有帖子，来发第一帖吧</p></div>'}
+    </div>
+  `;
+  bindForumListEvents();
+}
+
+function bindForumListEvents() {
+  const cats = document.getElementById('forumCats');
+  if (cats) cats.addEventListener('click', e => {
+    const btn = e.target.closest('[data-cat]');
+    if (!btn) return;
+    forumCategory = btn.dataset.cat;
+    lastForumSig = '';
+    renderForumPage();
+  });
+
+  const list = document.getElementById('forumList');
+  if (list) list.addEventListener('click', e => {
+    const card = e.target.closest('[data-post-id]');
+    if (!card) return;
+    forumOpenPostId = card.dataset.postId;
+    forumReplyTo = null;
+    lastForumSig = '';
+    renderForumPage();
+  });
+
+  const catSel = document.getElementById('forumCatSelect');
+  const fmtSel = document.getElementById('forumFormatSelect');
+  const title = document.getElementById('forumTitleInput');
+  const content = document.getElementById('forumContentInput');
+  const count = document.getElementById('forumCount');
+  if (catSel) catSel.addEventListener('change', () => { forumDraft.category = catSel.value; });
+  if (fmtSel) fmtSel.addEventListener('change', () => { forumDraft.format = fmtSel.value; });
+  if (title) title.addEventListener('input', () => { forumDraft.title = title.value; });
+  if (content && count) content.addEventListener('input', () => {
+    forumDraft.content = content.value;
+    count.textContent = content.value.length + ' / 6000';
+  });
+
+  const submitBtn = document.getElementById('forumSubmitBtn');
+  if (submitBtn) submitBtn.addEventListener('click', async () => {
+    const category = catSel ? catSel.value : 'general';
+    const format = fmtSel ? fmtSel.value : 'markdown';
+    const t = title ? title.value.trim() : '';
+    const body = content ? content.value : '';
+    if (!t) { showToast('请填写帖子标题'); return; }
+    if (!body.trim()) { showToast('请填写帖子内容'); return; }
+    submitBtn.disabled = true;
+    try {
+      const post = await CloudDB.addForumPost(currentUser, category, t, body, format);
+      forumDraft.title = '';
+      forumDraft.content = '';
+      forumOpenPostId = post ? post.id : '';
+      forumReplyTo = null;
+      lastForumSig = '';
+      await renderForumPage();
+      showToast('发布成功');
+    } catch (err) {
+      if (!(await onAutoMuteError(err))) showToast('发布失败：' + err.message);
+    } finally {
+      submitBtn.disabled = false;
+    }
+  });
+}
+
+function bindForumDetailEvents() {
+  const back = document.getElementById('forumBackBtn');
+  if (back) back.addEventListener('click', () => {
+    forumOpenPostId = '';
+    forumReplyTo = null;
+    lastForumSig = '';
+    renderForumPage();
+  });
+
+  const cancel = document.getElementById('forumCancelReply');
+  if (cancel) cancel.addEventListener('click', () => {
+    forumReplyTo = null;
+    lastForumSig = '';
+    renderForumPage();
+  });
+
+  // 只给本次重建的评论容器绑定委托，避免在 #forumPage 上重复累积监听器
+  const commentsBox = document.getElementById('forumComments');
+  if (commentsBox) commentsBox.addEventListener('click', e => {
+    const btn = e.target.closest('[data-reply-id]');
+    if (!btn) return;
+    forumReplyTo = { id: btn.dataset.replyId, name: btn.dataset.replyName };
+    lastForumSig = '';
+    renderForumPage().then(() => {
+      const input = document.getElementById('forumCommentInput');
+      if (input) input.focus();
+    });
+  });
+
+  const input = document.getElementById('forumCommentInput');
+  const count = document.getElementById('forumCommentCount');
+  if (input && count) input.addEventListener('input', () => {
+    forumDraft.comment = input.value;
+    count.textContent = input.value.length + ' / 1000';
+  });
+
+  const submitBtn = document.getElementById('forumCommentSubmitBtn');
+  if (submitBtn) submitBtn.addEventListener('click', async () => {
+    const text = input ? input.value.trim() : '';
+    if (!text) { showToast('请填写评论内容'); return; }
+    submitBtn.disabled = true;
+    try {
+      await CloudDB.addForumComment(currentUser, forumOpenPostId, text, forumReplyTo ? forumReplyTo.id : null);
+      forumDraft.comment = '';
+      forumReplyTo = null;
+      lastForumSig = '';
+      await renderForumPage();
+      showToast('评论已发布');
+    } catch (err) {
+      if (!(await onAutoMuteError(err))) showToast('评论失败：' + err.message);
+    } finally {
+      submitBtn.disabled = false;
+    }
+  });
 }
 
 // ========== 工单 Tab ==========
