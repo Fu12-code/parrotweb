@@ -3218,10 +3218,26 @@ function forumCategoryLabel(key) {
 }
 
 /** 帖子正文的纯文本摘要（去代码块、HTML 标签与常见 MD 标记） */
+/** 列表预览摘要：纯文本提取。HTML 帖先去 head/style/script 整块，避免 CSS/JS 代码进预览 */
 function forumSummary(post) {
-  return String(post.content || '')
-    .replace(/```[\s\S]*?```/g, ' [代码] ')
+  let s = String(post.content || '');
+  if (post.format === 'html') {
+    const body = s.match(/<body[^>]*>([\s\S]*?)<\/body>/i);
+    if (body) s = body[1];
+    s = s.replace(/<style[\s\S]*?<\/style>/gi, ' ')
+      .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+      .replace(/<head[\s\S]*?<\/head>/gi, ' ');
+  } else {
+    s = s.replace(/```[\s\S]*?```/g, ' [代码] ');
+  }
+  return s
     .replace(/<[^>]*>/g, ' ')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;/gi, "'")
     .replace(/[#>*_`~\[\]()!]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
