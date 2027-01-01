@@ -3858,6 +3858,20 @@
   word-break: break-word;
 }
 .forum-detail-format { font-size: 11px; color: var(--text-light); margin-bottom: 12px; }
+.forum-html-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.forum-html-notice {
+  font-size: 12px;
+  color: var(--text-light);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 6px 10px;
+  line-height: 1.5;
+}
 .forum-html-frame {
   width: 100%;
   height: 460px;

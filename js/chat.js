@@ -3227,10 +3227,31 @@ function forumSummary(post) {
     .slice(0, 120);
 }
 
-/** 渲染帖子正文：HTML 进无脚本沙箱 iframe，Markdown 走已转义的 parseMarkdown */
+/**
+ * 给 HTML 帖注入 CSP 头（写在 srcdoc 最前，优先于帖子里的任何脚本）：
+ * - 允许内联脚本运行，页面可以写动画、小游戏等交互效果
+ * - connect-src 'none'：禁止 fetch / XHR / WebSocket / sendBeacon，碰不到 /api/write 和数据库
+ * - 不设 allow-same-origin（见下方 iframe sandbox）：脚本处于独立不透明源，拿不到 Cookie、localStorage 和父页面 DOM
+ * - 禁止表单提交、顶层跳转、弹窗、再嵌 iframe、下载
+ */
+function forumSandboxDoc(content) {
+  const csp = "default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; " +
+    "img-src data: blob: https:; font-src data:; media-src data: blob:; " +
+    "connect-src 'none'; frame-src 'none'; object-src 'none'; worker-src 'none'; form-action 'none'; base-uri 'none';";
+  const head = '<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="' + csp + '">';
+  const raw = String(content || '');
+  // 用户可能直接贴完整 HTML（带 <head>），尽量把 CSP 插到 <head> 最前，保证先生效
+  return /<head[^>]*>/i.test(raw) ? raw.replace(/<head([^>]*)>/i, m => m + head) : head + raw;
+}
+
+/** 渲染帖子正文：HTML 允许脚本但在「有脚本、无同源」沙箱 + CSP 中隔离；Markdown 走已转义的 parseMarkdown */
 function renderForumContent(content, format) {
   if (format === 'html') {
-    return `<iframe class="forum-html-frame" sandbox="" srcdoc="${escapeHtml(content || '')}" title="帖子正文"></iframe>`;
+    return `<div class="forum-html-wrap">
+      <div class="forum-html-notice">此帖含可执行脚本，已在隔离沙箱中运行（无法访问论坛账号、Cookie 或网络接口）</div>
+      <iframe class="forum-html-frame" sandbox="allow-scripts" referrerpolicy="no-referrer"
+              srcdoc="${escapeHtml(forumSandboxDoc(content))}" title="帖子正文"></iframe>
+    </div>`;
   }
   return '<div class="md-body">' + ((typeof parseMarkdown === 'function')
     ? parseMarkdown(content || '', usernamesSet)

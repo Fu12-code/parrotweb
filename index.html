@@ -202,6 +202,16 @@
       <h2 class="modal-title" data-page-node-id="Pw96LApZWeCU5GMbqXVQN9">更新日志</h2>
       <div class="log-item">
         <div class="log-head">
+          <span class="log-version">1.1.2u HTML 帖允许脚本（隔离沙箱）</span>
+          <span class="log-date">2027-01-01</span>
+        </div>
+        <ul>
+          <li>论坛 HTML 帖现在可以运行脚本，方便做动画、小游戏等互动效果</li>
+          <li>脚本被锁在「有脚本、无同源」沙箱 + CSP 中：禁止访问账号 Cookie / 本地存储 / 父页面与网络接口（fetch、XHR、WebSocket），禁止弹窗、跳转、提交表单和再嵌 iframe</li>
+        </ul>
+      </div>
+      <div class="log-item">
+        <div class="log-head">
           <span class="log-version">1.1.1u 论坛</span>
           <span class="log-date">2027-01-01</span>
         </div>
