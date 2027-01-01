@@ -3424,7 +3424,10 @@ async function renderForumPage() {
   wrap.innerHTML = `
     <div class="forum-header">
       <div class="users-page-title">论坛</div>
-      <span class="forum-total">共 ${posts.length} 帖 · ${comments.length} 条评论</span>
+      <div class="forum-header-actions">
+        <span class="forum-total">共 ${posts.length} 帖 · ${comments.length} 条评论</span>
+        <button type="button" class="btn btn-primary btn-sm" id="forumNewPostBtn">＋ 发新帖</button>
+      </div>
     </div>
     <div class="forum-cats" id="forumCats">
       <button type="button" class="forum-cat ${forumCategory === 'all' ? 'active' : ''}" data-cat="all">全部</button>
@@ -3432,7 +3435,7 @@ async function renderForumPage() {
         <button type="button" class="forum-cat ${forumCategory === c.key ? 'active' : ''}" data-cat="${c.key}">${c.label}</button>
       `).join('')}
     </div>
-    <div class="forum-compose">
+    <div class="forum-compose" id="forumCompose" hidden>
       <div class="forum-compose-head">发新帖</div>
       <div class="forum-compose-row">
         <select id="forumCatSelect" class="input forum-select">
@@ -3449,7 +3452,10 @@ async function renderForumPage() {
                 placeholder="写点什么吧… 支持 Markdown（加粗、标题、代码块）或切换 HTML 格式">${escapeHtml(forumDraft.content)}</textarea>
       <div class="forum-compose-bar">
         <span class="forum-count" id="forumCount">${forumDraft.content.length} / 15000</span>
-        <button type="button" class="btn btn-primary btn-sm" id="forumSubmitBtn">发布帖子</button>
+        <div class="forum-header-actions">
+          <button type="button" class="btn btn-outline btn-sm" id="forumCancelComposeBtn">收起</button>
+          <button type="button" class="btn btn-primary btn-sm" id="forumSubmitBtn">发布帖子</button>
+        </div>
       </div>
     </div>
     <div class="forum-list" id="forumList">
@@ -3479,6 +3485,18 @@ async function renderForumPage() {
 }
 
 function bindForumListEvents(posts) {
+  const compose = document.getElementById('forumCompose');
+  const newBtn = document.getElementById('forumNewPostBtn');
+  if (newBtn && compose) newBtn.addEventListener('click', () => {
+    compose.hidden = false;
+    const title = document.getElementById('forumTitleInput');
+    if (title) title.focus();
+  });
+  const cancelBtn = document.getElementById('forumCancelComposeBtn');
+  if (cancelBtn && compose) cancelBtn.addEventListener('click', () => {
+    compose.hidden = true; // 草稿保留在 forumDraft，下次打开还在
+  });
+
   const cats = document.getElementById('forumCats');
   if (cats) cats.addEventListener('click', e => {
     const btn = e.target.closest('[data-cat]');

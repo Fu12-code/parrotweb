@@ -3738,6 +3738,12 @@
   flex-shrink: 0;
 }
 .forum-total { font-size: 12px; color: var(--text-light); }
+.forum-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-left: auto;
+}
 .forum-cats {
   display: flex;
   flex-wrap: wrap;
@@ -3775,6 +3781,7 @@
   border-radius: 0;
   padding: 6px 2px 14px;
 }
+.forum-compose[hidden] { display: none; }
 .forum-compose-head { font-size: 15px; font-weight: 700; margin-bottom: 12px; }
 .forum-compose-row { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
 .forum-select { width: auto; min-width: 150px; font-size: 13px; }
