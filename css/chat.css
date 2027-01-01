@@ -3761,13 +3761,19 @@
   color: #fff;
 }
 .forum-compose,
-.forum-detail,
 .forum-comment-compose,
 .forum-card {
   background: var(--bg-white);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   padding: 16px 18px;
+}
+/* 帖子详情不做成固定盒子：标题和正文直接铺在页面上，随整页滚动 */
+.forum-detail {
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  padding: 6px 2px 14px;
 }
 .forum-compose-head { font-size: 15px; font-weight: 700; margin-bottom: 12px; }
 .forum-compose-row { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
@@ -3864,21 +3870,19 @@
   gap: 6px;
 }
 .forum-html-notice {
-  font-size: 12px;
+  font-size: 11px;
   color: var(--text-light);
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 6px 10px;
   line-height: 1.5;
 }
+/* 初始占位高度，加载后由 iframe 内脚本上报真实内容高度并自适应展开 */
 .forum-html-frame {
+  display: block;
   width: 100%;
-  height: 460px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: #fff;
+  height: 240px;
+  border: none;
+  background: transparent;
   box-sizing: border-box;
+  overflow: hidden;
 }
 .forum-comments { display: flex; flex-direction: column; gap: 8px; }
 .forum-section-title { font-size: 14px; font-weight: 700; margin-bottom: 4px; }
@@ -3939,5 +3943,4 @@
 @media (max-width: 520px) {
   .forum-page { padding: 12px 10px 32px; }
   .forum-comment.is-reply { margin-left: 14px; }
-  .forum-html-frame { height: 360px; }
 }

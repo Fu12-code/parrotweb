@@ -205,6 +205,7 @@ async function boot() {
 
   initPolling();
   initDelegatedEvents();
+  initForumFrameHeightSync();
   initImageViewer();
   initPkTips();
 
@@ -3238,10 +3239,31 @@ function forumSandboxDoc(content) {
   const csp = "default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; " +
     "img-src data: blob: https:; font-src data:; media-src data: blob:; " +
     "connect-src 'none'; frame-src 'none'; object-src 'none'; worker-src 'none'; form-action 'none'; base-uri 'none';";
-  const head = '<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="' + csp + '">';
+  // 沙箱 iframe 无同源权限，父页读不到 contentDocument；由内部脚本主动上报内容高度，让 iframe 跟随内容展开，避免盒子内滚动
+  const heightSync = '<style>html,body{margin:0}</style>' +
+    '<script>(function(){' +
+    'function report(){var h=Math.max(document.body?document.body.scrollHeight:0,document.documentElement?document.documentElement.scrollHeight:0);' +
+    'parent.postMessage({type:"forum-iframe-height",height:h},"*");}' +
+    'window.addEventListener("load",report);' +
+    'if(window.ResizeObserver){new ResizeObserver(report).observe(document.body);}else{setInterval(report,400);}' +
+    'report();' +
+    '})();<\/script>';
+  const head = '<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="' + csp + '">' + heightSync;
   const raw = String(content || '');
   // 用户可能直接贴完整 HTML（带 <head>），尽量把 CSP 插到 <head> 最前，保证先生效
   return /<head[^>]*>/i.test(raw) ? raw.replace(/<head([^>]*)>/i, m => m + head) : head + raw;
+}
+
+/** 只绑定一次：接收沙箱 iframe 上报的高度，让帖子正文随整页滚动而不是框内滚动 */
+function initForumFrameHeightSync() {
+  window.addEventListener('message', e => {
+    const d = e.data;
+    if (!d || d.type !== 'forum-iframe-height') return;
+    const frame = document.querySelector('.forum-html-frame');
+    if (!frame || e.source !== frame.contentWindow) return;
+    const h = Number(d.height);
+    if (Number.isFinite(h) && h > 0) frame.style.height = Math.min(h, 100000) + 'px';
+  });
 }
 
 /** 渲染帖子正文：HTML 允许脚本但在「有脚本、无同源」沙箱 + CSP 中隔离；Markdown 走已转义的 parseMarkdown */
