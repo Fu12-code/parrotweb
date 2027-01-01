@@ -3423,10 +3423,10 @@ async function renderForumPage() {
       </div>
       <input type="text" id="forumTitleInput" class="input forum-title-input" data-ime-target maxlength="80"
              placeholder="帖子标题（最多 80 字）" value="${escapeHtml(forumDraft.title)}">
-      <textarea id="forumContentInput" class="forum-input" data-ime-target maxlength="10000"
+      <textarea id="forumContentInput" class="forum-input" data-ime-target maxlength="15000"
                 placeholder="写点什么吧… 支持 Markdown（加粗、标题、代码块）或切换 HTML 格式">${escapeHtml(forumDraft.content)}</textarea>
       <div class="forum-compose-bar">
-        <span class="forum-count" id="forumCount">${forumDraft.content.length} / 10000</span>
+        <span class="forum-count" id="forumCount">${forumDraft.content.length} / 15000</span>
         <button type="button" class="btn btn-primary btn-sm" id="forumSubmitBtn">发布帖子</button>
       </div>
     </div>
@@ -3492,7 +3492,7 @@ function bindForumListEvents(posts) {
   if (title) title.addEventListener('input', () => { forumDraft.title = title.value; });
   if (content && count) content.addEventListener('input', () => {
     forumDraft.content = content.value;
-    count.textContent = content.value.length + ' / 10000';
+    count.textContent = content.value.length + ' / 15000';
   });
 
   const submitBtn = document.getElementById('forumSubmitBtn');

@@ -2782,7 +2782,7 @@ const CloudDB = {
     if (!text) throw new Error('请填写帖子标题');
     if (text.length > 80) throw new Error('标题最多 80 字');
     if (!body.trim()) throw new Error('请填写帖子内容');
-    if (body.length > 10000) throw new Error('正文最多 10000 字');
+    if (body.length > 15000) throw new Error('正文最多 15000 字');
     const now = Date.now();
     const rows = await MF.request('POST', 'forum_posts', undefined, {
       category: String(category || 'general'),
