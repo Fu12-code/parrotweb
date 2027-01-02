@@ -317,7 +317,14 @@ async function switchTab(tab) {
     lastTicketsSig = ''; // Tab 切换后强制重建
     await refreshTicketsList();
   } else if (tab === 'forum') {
-    main.innerHTML = '<div class="forum-page" id="forumPage"></div>';
+    main.innerHTML = `
+      <div class="forum-page-wrap">
+        <div class="forum-page" id="forumPage"></div>
+        ${scrollBottomBtnHtml('forumScrollBottomBtn')}
+      </div>
+    `;
+    // 论坛页「回到底部」按钮（#forumPage 内部会反复重建，按钮绑在容器外层）
+    bindScrollBottom(document.getElementById('forumPage'), document.getElementById('forumScrollBottomBtn'));
     lastForumSig = ''; // Tab 切换后强制重建
     await renderForumPage();
   } else if (tab === 'settings') {
@@ -1677,7 +1684,10 @@ function renderChatMain() {
         ${currentUser.isAdmin ? '<button class="btn btn-text" id="broadcastBtn" style="color:var(--danger);">发布广播</button>' : ''}
       </div>
     </div>
-    <div class="chat-messages" id="messageArea"></div>
+    <div class="chat-messages-wrap">
+      <div class="chat-messages" id="messageArea"></div>
+      ${scrollBottomBtnHtml('chatScrollBottomBtn')}
+    </div>
     <div class="chat-input-area">
       <div class="chat-input-toolbar">
         ${muted ? `<span class="mute-notice">你被禁言了，剩余 ${muteRemaining} 分钟</span>` : '<span></span>'}
@@ -1708,6 +1718,8 @@ function renderChatMain() {
   `;
 
   renderMessages(activeMessages);
+  // 消息区「回到底部」按钮（消息区随 Tab 重建，每次重新绑定）
+  bindScrollBottom(document.getElementById('messageArea'), document.getElementById('chatScrollBottomBtn'));
 
   // 群聊邀请按钮
   const inviteBtn = document.getElementById('inviteBtn');
@@ -1837,6 +1849,41 @@ function renderChatMain() {
   }
 }
 
+/** 离底部超过这个像素才显示「回到底部」按钮，避免轻微滚动就闪出来 */
+const SCROLL_BOTTOM_SHOW_AFTER = 160;
+
+/** 「回到底部」悬浮按钮（消息区 / 论坛共用） */
+function scrollBottomBtnHtml(id) {
+  return `<button type="button" class="scroll-bottom-btn hidden" id="${id}" title="回到底部" aria-label="回到底部">` +
+    _svgIcon('<path d="M12 5v14"/><path d="M19 12l-7 7-7-7"/>') + '</button>';
+}
+
+/**
+ * 把滚动容器和「回到底部」按钮绑在一起：
+ * 滚动时离开底部超过阈值就显示按钮，点击平滑滚到底；滚动期间按钮随位置自动显隐。
+ * 内容异步撑高时（图片/预览/新消息）由调用方 refreshScrollBottom() 重新判定。
+ */
+function bindScrollBottom(scroller, btn) {
+  if (!scroller || !btn) return;
+  const update = () => {
+    const far = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight > SCROLL_BOTTOM_SHOW_AFTER;
+    btn.classList.toggle('hidden', !far);
+  };
+  scroller._sbUpdate = update;
+  scroller.addEventListener('scroll', update, { passive: true });
+  btn.addEventListener('click', () => {
+    scroller.scrollTo({ top: scroller.scrollHeight, behavior: 'smooth' });
+    // 平滑滚动过程中 scroll 事件会继续修正显隐；先立刻隐藏避免停留一瞬
+    btn.classList.add('hidden');
+  });
+  update();
+}
+
+/** 内容高度变化后重新判定「回到底部」按钮显隐 */
+function refreshScrollBottom(scroller) {
+  if (scroller && typeof scroller._sbUpdate === 'function') scroller._sbUpdate();
+}
+
 function isNearBottom() {
   const area = document.getElementById('messageArea');
   if (!area) return true;
@@ -1855,6 +1902,8 @@ window.onChatImageLoad = function (img) {
   if (area.scrollHeight - area.scrollTop - area.clientHeight < 220) {
     area.scrollTo({ top: area.scrollHeight, behavior: 'smooth' });
   }
+  // 图片撑高内容后，更新「回到底部」按钮显隐（翻历史时图片加载完按钮仍在）
+  refreshScrollBottom(area);
 };
 
 /** 图片查看器：客户端内全屏放大预览（点图片不跳浏览器） */
@@ -1957,7 +2006,15 @@ function renderMessages(messages) {
   hydrateFilePreviews(area, shouldScroll);
 
   // 平滑滚动；配合尾部增量追加，只插新消息不整表重绘
-  if (shouldScroll) area.scrollTo({ top: area.scrollHeight, behavior: 'smooth' });
+  if (shouldScroll) {
+    area.scrollTo({ top: area.scrollHeight, behavior: 'smooth' });
+    // 自动追底时按钮应隐藏，避免平滑滚动途中闪一下
+    const sb = document.getElementById('chatScrollBottomBtn');
+    if (sb) sb.classList.add('hidden');
+  } else {
+    // 停在上面翻历史时有新消息进来，内容变长，按钮可能需要显示
+    refreshScrollBottom(area);
+  }
 }
 
 /**
@@ -2014,6 +2071,7 @@ async function hydrateFilePreviews(area, shouldScroll) {
   // 只在 shouldScroll 为真时补底，避免打断用户往上翻历史。
   const keepBottom = () => {
     if (shouldScroll && area.isConnected) area.scrollTop = area.scrollHeight;
+    refreshScrollBottom(area);
   };
   nodes.forEach(node => {
     node.dataset.previewState = 'loading';
@@ -3278,7 +3336,11 @@ function initForumFrameHeightSync() {
     const frame = document.querySelector('.forum-html-frame');
     if (!frame || e.source !== frame.contentWindow) return;
     const h = Number(d.height);
-    if (Number.isFinite(h) && h > 0) frame.style.height = Math.min(h, 100000) + 'px';
+    if (Number.isFinite(h) && h > 0) {
+      frame.style.height = Math.min(h, 100000) + 'px';
+      // 正文撑高后重新判定论坛页「回到底部」按钮（长 HTML 帖尤其需要）
+      refreshScrollBottom(document.getElementById('forumPage'));
+    }
   });
 }
 
@@ -3371,6 +3433,7 @@ async function renderForumPage() {
     ]);
   } catch (err) {
     wrap.innerHTML = '<div class="chat-empty"><p>论坛加载失败：' + escapeHtml(err.message) + '</p></div>';
+    refreshScrollBottom(wrap);
     return;
   }
 
@@ -3428,6 +3491,8 @@ async function renderForumPage() {
     bindForumDetailEvents();
     const delBtn = wrap.querySelector('[data-delete-post]');
     if (delBtn) delBtn.addEventListener('click', () => deleteForumPostAction(openPost));
+    // 帖子正文撑高（HTML iframe 自适应 / 长文）后更新「回到底部」按钮
+    refreshScrollBottom(wrap);
     return;
   }
 
@@ -3498,6 +3563,7 @@ async function renderForumPage() {
     </div>
   `;
   bindForumListEvents(posts);
+  refreshScrollBottom(wrap);
 }
 
 function bindForumListEvents(posts) {
