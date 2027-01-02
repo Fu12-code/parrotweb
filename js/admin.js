@@ -102,21 +102,40 @@ function initAdminTabs() {
     approve: document.getElementById('adminPanelApprove'),
     resource: document.getElementById('adminPanelResource'),
   };
-  tabs.forEach(tab => {
-    tab.addEventListener('click', () => {
-      const name = tab.dataset.adminTab;
-      tabs.forEach(t => t.classList.toggle('active', t === tab));
-      Object.keys(panels).forEach(k => {
-        if (panels[k]) panels[k].classList.toggle('active', k === name);
-      });
-      // 切回终端时滚到最新输出并聚焦输入框，直接就能敲命令
-      if (name === 'cmd') {
-        if (typeof scrollTermBottom === 'function') scrollTermBottom();
-        const input = document.getElementById('termInput');
-        if (input) setTimeout(() => input.focus(), 0);
-      }
+  const valid = ['cmd', 'approve', 'resource'];
+
+  /** 激活管理页标签并同步 hash（#/cmd、#/approve、#/resource） */
+  const activate = (name, replace) => {
+    if (!valid.includes(name)) name = 'cmd';
+    tabs.forEach(t => t.classList.toggle('active', t.dataset.adminTab === name));
+    Object.keys(panels).forEach(k => {
+      if (panels[k]) panels[k].classList.toggle('active', k === name);
     });
+    const hash = '#/' + name;
+    if (window.location.hash !== hash) {
+      if (replace) window.history.replaceState(null, '', hash);
+      else window.history.pushState(null, '', hash);
+    }
+    // 切回终端时滚到最新输出并聚焦输入框，直接就能敲命令
+    if (name === 'cmd') {
+      if (typeof scrollTermBottom === 'function') scrollTermBottom();
+      const input = document.getElementById('termInput');
+      if (input) setTimeout(() => input.focus(), 0);
+    }
+  };
+
+  tabs.forEach(tab => {
+    tab.addEventListener('click', () => activate(tab.dataset.adminTab, false));
   });
+
+  // 首屏按 hash 还原（无 hash 默认命令标签）
+  const readHash = () => {
+    const seg = String(window.location.hash || '').replace(/^#\/?/, '').split('/')[0];
+    return valid.includes(seg) ? seg : 'cmd';
+  };
+  activate(readHash(), true);
+  window.addEventListener('popstate', () => activate(readHash(), true));
+  window.addEventListener('hashchange', () => activate(readHash(), true));
 }
 
 // ========== 渲染统计 ==========

@@ -127,21 +127,38 @@ function initFaq() {
   });
 }
 
-// ========== Tab 切换 ==========
+// ========== Tab 切换（带 hash 路由：#/login、#/register） ==========
+
+/** 激活指定表单标签，replace 为 true 时不新增浏览器历史记录 */
+function activateAuthTab(target, replace) {
+  const name = target === 'register' ? 'register' : 'login';
+  const tabs = document.querySelectorAll('.tab');
+  const panels = document.querySelectorAll('.form-panel');
+  tabs.forEach(t => t.classList.toggle('active', t.dataset.tab === name));
+  panels.forEach(p => p.classList.toggle('active', p.id === name + 'Form'));
+  const hash = '#/' + name;
+  if (window.location.hash !== hash) {
+    if (replace) window.history.replaceState(null, '', hash);
+    else window.history.pushState(null, '', hash);
+  }
+}
 
 function initTabs() {
   const tabs = document.querySelectorAll('.tab');
-  const panels = document.querySelectorAll('.form-panel');
-
   tabs.forEach(tab => {
-    tab.addEventListener('click', () => {
-      const target = tab.dataset.tab;
-      tabs.forEach(t => t.classList.remove('active'));
-      panels.forEach(p => p.classList.remove('active'));
-      tab.classList.add('active');
-      document.getElementById(target + 'Form').classList.add('active');
-    });
+    tab.addEventListener('click', () => activateAuthTab(tab.dataset.tab, false));
   });
+
+  // 首屏按 hash 还原（无 hash 默认登录，不额外加历史记录）
+  const fromHash = /^#\/register\b/.test(window.location.hash) ? 'register' : 'login';
+  activateAuthTab(fromHash, true);
+
+  // 支持浏览器前进/后退与手动改 hash
+  const syncFromLocation = () => {
+    activateAuthTab(/^#\/register\b/.test(window.location.hash) ? 'register' : 'login', true);
+  };
+  window.addEventListener('popstate', syncFromLocation);
+  window.addEventListener('hashchange', syncFromLocation);
 }
 
 // ========== 网络请求期间的按钮状态 ==========

@@ -127,6 +127,11 @@ let forumReplyTo = null;       // { id, name } 当前回复的评论
 let lastForumSig = '';         // 渲染签名：数据没变就不重建 DOM，避免打断输入
 let forumDraft = { category: 'general', format: 'markdown', title: '', content: '', comment: '' };
 
+// 路由状态（hash 路由：刷新/分享/后退都能回到对应 Tab、会话或帖子）
+let routeApplying = false;      // 正在按 URL 回放路由：期间不往历史里写新 hash，防止死循环
+let routerReady = false;        // 首屏路由是否已应用
+const ROUTABLE_TABS = ['tickets', 'settings', 'profile', 'transfer', 'tasks', 'shop'];
+
 /** 根据最新 usersCache 重建性能缓存 */
 function rebuildUserCaches() {
   usersById = new Map(usersCache.map(u => [u.id, u]));
@@ -209,8 +214,8 @@ async function boot() {
   initImageViewer();
   initPkTips();
 
-  // 默认进入总群 Tab（renderChatMain 是同步的，先出骨架；消息在后台异步加载）
-  await switchTab('all');
+  // 按 URL hash 进入对应路由（#/chat、#/forum/<id> 等）；无 hash 默认总群
+  await initRouter();
 
   // 处理 URL 邀请码（点邀请链接打开时自动加入群聊）
   handleInviteFromUrl().catch(() => {});
@@ -230,6 +235,123 @@ async function boot() {
   refreshMentions().catch(() => {});
 }
 
+// ========== Hash 路由（刷新 / 分享 / 前进后退都能还原页面） ==========
+//
+// 路由表（chat.html 后接 hash）：
+//   #/chat/all            群聊 Tab · 总群
+//   #/chat/<chatId>       群聊 Tab · 指定群聊 / 私聊（grp_xxx、dm_xxx）
+//   #/users               用户 Tab · 成员列表
+//   #/users/memorial      用户 Tab · 留念册
+//   #/tickets             工单
+//   #/forum               论坛 · 帖子列表
+//   #/forum/<postId>      论坛 · 帖子详情
+//   #/settings / #/profile / #/transfer / #/tasks / #/shop
+// 说明：用 history.pushState 写 hash（不会触发 hashchange，避免回调自己），
+//       浏览器前进/后退走 popstate + hashchange，手动改 hash 也能识别。
+
+/** 根据当前页面状态生成规范 hash */
+function buildRouteFromState() {
+  if (activeTab === 'all') {
+    return '#/chat/' + encodeURIComponent(activeChatId || 'all');
+  }
+  if (activeTab === 'users') {
+    return usersSubTab === 'memorial' ? '#/users/memorial' : '#/users';
+  }
+  if (activeTab === 'forum') {
+    return forumOpenPostId ? '#/forum/' + encodeURIComponent(forumOpenPostId) : '#/forum';
+  }
+  return '#/' + activeTab;
+}
+
+/** 把当前状态写进地址栏（replace=true 只替换当前历史记录，不新增） */
+function writeRoute(replace) {
+  if (routeApplying) return;
+  const hash = buildRouteFromState();
+  if (window.location.hash === hash) return;
+  if (replace) window.history.replaceState(null, '', hash);
+  else window.history.pushState(null, '', hash);
+}
+
+/** 解析地址栏 hash，未知路径返回 null */
+function parseRouteFromHash() {
+  const raw = String(window.location.hash || '').replace(/^#\/?/, '');
+  if (!raw) return { tab: 'all', chatId: 'all' };
+  const parts = raw.split('/').filter(Boolean).map(s => {
+    try { return decodeURIComponent(s); } catch (e) { return s; }
+  });
+  const head = parts[0] || '';
+  if (head === 'chat' || head === 'all') {
+    return { tab: 'all', chatId: parts[1] || 'all' };
+  }
+  if (head === 'users') {
+    return { tab: 'users', sub: parts[1] === 'memorial' ? 'memorial' : 'list' };
+  }
+  if (head === 'forum') {
+    return { tab: 'forum', postId: parts[1] || '' };
+  }
+  if (ROUTABLE_TABS.includes(head)) {
+    return { tab: head };
+  }
+  return null;
+}
+
+/** 按当前地址栏 hash 还原页面（首屏、浏览器前进后退、手动改 hash 共用） */
+async function applyHashRoute() {
+  if (routeApplying) return;
+  const route = parseRouteFromHash() || { tab: 'all', chatId: 'all' };
+  // 已经处于目标状态（如 popstate 与 hashchange 连续触发）就不重复渲染
+  if (routerReady && window.location.hash === buildRouteFromState()) return;
+
+  routeApplying = true;
+  try {
+    if (route.tab === 'all') {
+      // 首屏时 activeTab 默认就是 'all'，但骨架还没渲染，必须看 #chatMain 在不在
+      if (activeTab !== 'all' || !document.getElementById('chatMain')) await switchTab('all');
+      const want = route.chatId || 'all';
+      if (activeChatId !== want || !document.getElementById('messageArea')) {
+        await selectChat(want);
+      }
+    } else if (route.tab === 'users') {
+      const wantSub = route.sub || 'list';
+      const subChanged = usersSubTab !== wantSub;
+      usersSubTab = wantSub;
+      if (activeTab !== 'users') {
+        await switchTab('users');
+      } else if (subChanged) {
+        lastUsersGridSig = '';
+        lastMemorialsSig = '';
+        await refreshUsersGrid();
+      }
+    } else if (route.tab === 'forum') {
+      forumOpenPostId = route.postId || '';
+      forumReplyTo = null;
+      lastForumSig = '';
+      if (activeTab !== 'forum') {
+        await switchTab('forum');
+      } else {
+        await renderForumPage();
+      }
+    } else if (activeTab !== route.tab) {
+      await switchTab(route.tab);
+    }
+  } finally {
+    routeApplying = false;
+    routerReady = true;
+    // 规范化地址栏：无效帖子 ID 被 renderForumPage 清掉、未知路径回退默认等
+    const canonical = buildRouteFromState();
+    if (window.location.hash !== canonical) {
+      window.history.replaceState(null, '', canonical);
+    }
+  }
+}
+
+/** 初始化路由：首屏按 hash 进入，监听浏览器前进/后退与手动改 hash */
+async function initRouter() {
+  window.addEventListener('popstate', () => { applyHashRoute(); });
+  window.addEventListener('hashchange', () => { applyHashRoute(); });
+  await applyHashRoute();
+}
+
 // ========== Tab 路由 ==========
 
 function initNavTabs() {
@@ -240,7 +362,13 @@ function initNavTabs() {
   });
   document.getElementById('navTabs').addEventListener('click', e => {
     const btn = e.target.closest('.nav-tab');
-    if (btn) switchTab(btn.dataset.tab);
+    if (!btn) return;
+    // 点论坛 Tab 回到帖子列表（不带具体帖子 id）
+    if (btn.dataset.tab === 'forum') {
+      forumOpenPostId = '';
+      forumReplyTo = null;
+    }
+    switchTab(btn.dataset.tab);
   });
 }
 
@@ -438,6 +566,9 @@ async function switchTab(tab) {
   main.classList.remove('tab-fade-in');
   void main.offsetWidth; // 强制回流以重启动画
   main.classList.add('tab-fade-in');
+
+  // 地址栏同步当前 Tab（路由回放期间不写）
+  writeRoute(false);
 }
 
 // ========== 数据刷新（走云端） ==========
@@ -1598,8 +1729,8 @@ async function handleInviteFromUrl() {
   const params = new URLSearchParams(window.location.search);
   const code = params.get('invite');
   if (!code) return;
-  // 去掉 URL 参数，避免刷新重复触发
-  window.history.replaceState({}, '', window.location.pathname);
+  // 去掉 URL 参数，避免刷新重复触发（保留 hash 路由不丢）
+  window.history.replaceState({}, '', window.location.pathname + window.location.hash);
   try {
     const res = await CloudDB.joinGroupByInvite(code, currentUser);
     if (!res.ok) {
@@ -1623,6 +1754,7 @@ async function selectChat(chatId) {
     updateTabMentionDots();
   }
   renderChatMain();
+  writeRoute(false); // 选中会话同步到地址栏（群聊/私聊可刷新、可分享）
   try {
     await refreshActiveMessages();
   } catch (err) {
@@ -3119,6 +3251,7 @@ function bindUsersSubTabs(wrap) {
     usersSubTab = btn.dataset.subtab;
     lastUsersGridSig = '';
     lastMemorialsSig = '';
+    writeRoute(false); // 留念册 / 成员列表区分到 URL
     refreshUsersGrid();
   });
 }
@@ -3434,6 +3567,7 @@ async function renderForumPage() {
   } catch (err) {
     wrap.innerHTML = '<div class="chat-empty"><p>论坛加载失败：' + escapeHtml(err.message) + '</p></div>';
     refreshScrollBottom(wrap);
+    writeRoute(false);
     return;
   }
 
@@ -3493,6 +3627,7 @@ async function renderForumPage() {
     if (delBtn) delBtn.addEventListener('click', () => deleteForumPostAction(openPost));
     // 帖子正文撑高（HTML iframe 自适应 / 长文）后更新「回到底部」按钮
     refreshScrollBottom(wrap);
+    writeRoute(false);
     return;
   }
 
@@ -3564,6 +3699,7 @@ async function renderForumPage() {
   `;
   bindForumListEvents(posts);
   refreshScrollBottom(wrap);
+  writeRoute(false);
 }
 
 function bindForumListEvents(posts) {
@@ -3601,6 +3737,7 @@ function bindForumListEvents(posts) {
     forumOpenPostId = card.dataset.postId;
     forumReplyTo = null;
     lastForumSig = '';
+    writeRoute(false); // 帖子详情写进地址栏，可直接分享 / 刷新
     renderForumPage();
   });
 
